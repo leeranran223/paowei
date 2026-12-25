@@ -752,7 +752,7 @@ const drawHeat=()=>{court();const h={},c=[];let m=1;S.forEach(r=>{(r.heat||[]).f
   for(const k in h){const x=k%15,y=Math.floor(k/15);cx.fillStyle='rgba(255,217,59,'+(.12+.68*Math.sqrt(h[k]/m)).toFixed(2)+')';cx.fillRect(x+.04,y+.04,.92,.92)}
   c.forEach(q=>circ(q[0],q[1],.26,'#f0702d','#fff',.08))};
 const paint=()=>{
-  if(LB)return draw(labSnap(),{tips:$('tips').value==='1',big:LB.big,by:9.7,bs:.8,route:$('tips').value==='1'&&labRoute()});
+  if(LB)return draw(labSnap(),{tips:$('tips').value==='1',big:LB.big||(labHold()?'冲！'+($('pad').offsetParent?'摇杆推到底':'按住 A + 方向键'):''),by:9.7,bs:.8,route:$('tips').value==='1'&&labRoute()});
   if(st==='sum')return drawShots();
   if(G)return draw(gsnap(),{tips:$('tips').value==='1',big:G.ph==='set'?G.msg:G.ph==='live'&&G.w.t<.9&&G.msg?G.msg:'',by:G.ph==='set'?5:9.9,bs:.8});
   if(st==='rep'&&heat)return drawHeat();
@@ -929,10 +929,10 @@ const labNew=(id,rep,res)=>{const p=Teach.get(id),flip=rep%2===1,q=v=>({x:flip?1
   const L={id,p,rep,res,q,a,k:-1,t:0,ball:{h:p.ball||'A',x:a.A.x,y:a.A.y,z:0},big:'第 '+(rep+1)+' 次',wait:1,end:null,shot:null,buf:false,rel:0,last:null,why:''};return L};
 const along=(o,pts,f)=>{let L=0,c=[o].concat(pts);const seg=pts.map((e,i)=>pd(c[i],e));seg.forEach(v=>{L+=v});let d=Math.max(0,Math.min(1,f))*L;for(let i=0;i<seg.length;i++){if(d<=seg[i]||i===seg.length-1){const k=seg[i]?Math.min(1,d/seg[i]):1;return{x:c[i].x+(c[i+1].x-c[i].x)*k,y:c[i].y+(c[i+1].y-c[i].y)*k}}d-=seg[i]}return o};
 const len=(o,pts)=>{let L=0,c=o;pts.forEach(e=>{L+=pd(c,e);c=e});return L};
-const labStage=L=>{L.k++;L.t=0;L.sent=false;L.slow=0;L.pk=0;L.lazy=false;const s=L.p.st[L.k];L.s=s;L.from={};L.path={};ACT.forEach(i=>{L.from[i]={x:L.a[i].x,y:L.a[i].y};if(s.m[i])L.path[i]=s.m[i].map(L.q)});
+const labStage=L=>{L.k++;L.t=0;L.sent=false;L.hold=0;L.moving=false;L.pk=0;L.lazy=false;const s=L.p.st[L.k];L.s=s;L.from={};L.path={};ACT.forEach(i=>{L.from[i]={x:L.a[i].x,y:L.a[i].y};if(s.m[i])L.path[i]=s.m[i].map(L.q)});
   L.ring=L.path.me?end(L.path.me):null;if(L.ring)L.last=L.ring;L.d0=L.ring?Math.max(.4,pd(L.a.me,L.ring)):1;
   // 从第二步起有时间窗口：拖太久，盯你的人就追上来了
-  L.win=L.k===0?9:Math.max(s.s,L.path.me?len(L.a.me,L.path.me)/4.6:0)+1.3};
+  L.win=L.k===0?9:Math.max(s.s,L.path.me?len(L.a.me,L.path.me)/3.2:0)+1.6};
 const go=(p,x,y,max,acc,dt)=>{const dx=x-p.x,dy=y-p.y,d=Math.hypot(dx,dy)||1e-6,v=Math.min(max,d*7),ax=dx/d*v-p.vx,ay=dy/d*v-p.vy,n=Math.hypot(ax,ay)||1e-6,k=Math.min(1,acc*dt/n);p.vx+=ax*k;p.vy+=ay*k};
 const labFail=(L,why)=>{L.why=why;L.end={ok:false,t:0};L.big='再来：'+why};
 const labNear=L=>Math.min(pd(L.a.me,L.a.xm),pd(L.a.me,L.a.xa),pd(L.a.me,L.a.xb));
@@ -940,9 +940,11 @@ const labStep=(L,inp,dt)=>{const a=L.a,me=a.me,B=L.ball;
   if(L.wait>0){L.wait-=dt;if(L.wait<=0){L.big='';labStage(L)}return}
   if(L.shot){const s=L.shot;s.t+=dt;Sim.flight(s,B)}
   if(L.end){L.end.t+=dt;ACT.forEach(i=>go(a[i],a[i].x,a[i].y,0,14,dt));ACT.forEach(i=>{a[i].x+=a[i].vx*dt;a[i].y+=a[i].vy*dt});return}
-  L.t+=dt;const s=L.s,has=B.h==='me';
-  // 靠速度差的跑位：第二步必须冲。慢跑或发呆，他就跟上了
-  if(L.k>0&&L.ring&&!s.shot&&!L.sent&&BURST[L.id]){const v0=Math.hypot(me.vx,me.vy);L.pk=Math.max(L.pk,v0);if(L.pk<3.6&&v0>.8&&pd(me,L.ring)<1)L.lazy=true;if((v0<3.4&&v0>.8)||(v0<=.8&&L.t>.9))L.slow+=dt;if(L.slow>(L.id==='v-cut'?.3:.45)&&!L.lazy){L.lazy=true}}
+  const s=L.s,has=B.h==='me',cut=L.k>0&&L.ring&&!s.shot&&BURST[L.id];
+  // 要冲刺的那一步：场面先停住等你。朝黄线动起来，或者按下冲刺往前跑，才开始计时
+  if(cut&&!L.moving){L.hold+=dt;const g=L.path.me.find(e=>pd(me,e)>.9)||L.ring,d=pd(me,g)||1,n0=Math.hypot(inp.x,inp.y);
+    if((n0>.1&&(inp.x*(g.x-me.x)+inp.y*(g.y-me.y))/n0/d>.55)||L.hold>8)L.moving=true;else{ACT.forEach(i=>{a[i].vx=a[i].vy=0});return}}
+  L.t+=dt;if(cut&&!L.sent){if(inp.sprint&&Math.hypot(inp.x,inp.y)>.1)L.pk=9;if(L.pk<3.4&&L.t>1.3)L.lazy=true}
   const late=L.lazy||L.t>L.win;
   // 你
   const n=Math.hypot(inp.x,inp.y),v=n>.1?(inp.sprint?5.7:2.7)*(has?.72:1):0;{const ax=(n?inp.x/n:0)*v-me.vx,ay=(n?inp.y/n:0)*v-me.vy,m=Math.hypot(ax,ay)||1e-6,k=Math.min(1,17*dt/m);me.vx+=ax*k;me.vy+=ay*k}
@@ -962,12 +964,13 @@ const labStep=(L,inp,dt)=>{const a=L.a,me=a.me,B=L.ball;
     else if(inp.d)L.rel=.25;else if(L.t>3)labFail(L,'接到球没投');return}
   if(s.pass){const[f,to]=s.pass;
     if(!L.sent){if(f==='me'){if(inp.s)send(to);else if(L.t>6)labFail(L,'球没传出去')}
-      else if(to==='me'){const ok=L.ring?at:!L.last||pd(me,L.last)<1.6;if(ok&&!late&&L.t>s.s*.25&&!(L.ring&&BURST[L.id]&&L.pk<3.6))send(to);else if(late)labFail(L,L.lazy?'没冲起来，他跟上了':pd(me,L.last||me)>3?'没往黄圈跑':'慢了一步，他追上来了')}
+      else if(to==='me'){const ok=L.ring?at:!L.last||pd(me,L.last)<1.6;if(ok&&!late&&L.t>s.s*.25&&!(L.ring&&BURST[L.id]&&L.pk<3.4))send(to);else if(late)labFail(L,L.lazy?'方向对了，但没按冲刺':pd(me,L.last||me)>3?'没往黄圈跑':'慢了一步，他追上来了')}
       else if(L.t>s.s*s.pass[2])send(to)}
     else if(!B.to&&(at||to==='me'))labStage(L);
     else if(!B.to&&L.t>L.win+1)labFail(L,'没跑到黄圈');return}
   if(at&&L.t>s.s*(L.path.B||L.path.A||!L.path.me?1:.5))labStage(L);else if(L.t>(L.k===0?9:L.win+1))labFail(L,'没跑到黄圈')};
 const labRoute=()=>{const L=LB;if(!L.s||!L.path||!L.path.me||L.end||L.s.shot)return null;const c=[L.a.me].concat(L.path.me);let b=1;const total=len(L.from.me,L.path.me);while(b<c.length-1&&pd(L.a.me,c[b])+0<.9)b++;L.wp=Math.max(L.wpk===L.k?L.wp:1,b);L.wpk=L.k;return[[L.a.me.x,L.a.me.y]].concat(c.slice(L.wp).map(e=>[e.x,e.y]))};
+const labHold=()=>{const L=LB;return L.k>0&&!L.end&&L.s&&!L.s.shot&&L.ring&&BURST[L.id]&&!L.moving};
 const labSnap=()=>{const L=LB,a=L.a,x=L.shot,P=i=>[a[i].x,a[i].y],burst=L.k>0&&!L.end&&L.s&&!L.s.shot&&L.t<L.win;return{p:[P('me'),P('A'),P('B'),null,P('xm'),P('xa'),P('xb'),null],b:[L.ball.x,L.ball.y,L.ball.z||0],wt:[!!burst,false,false,false],hint:L.end||!L.ring||(L.s&&L.s.shot)?null:L.ring,call:false,st:1,has:L.ball.h==='me',fx:x&&x.t>=Sim.FLY?{m:x.made,e:x.t-Sim.FLY,r:x.rat,x:x.dx,y:x.dy}:null}};
 const labBegin=id=>{gen++;G=null;redo=null;w=null;rec=[];mo=[];heat=false;paused=false;acc=0;clear();LB=labNew(id,0,[]);st='run';document.body.classList.remove('rep');document.body.classList.add('play');$('cover').hidden=true;['film','rep','data'].forEach(i=>{$(i).hidden=true});$('how').hidden=false;if(document.activeElement&&document.activeElement.blur)document.activeElement.blur();labSay();size();const r=$('hint').getBoundingClientRect();if(r.top<0||cv.getBoundingClientRect().bottom>window.innerHeight)$('hint').scrollIntoView()};
 const labSay=()=>{const L=LB,s=L.s;$('clk').textContent=(L.rep+1)+'/'+REPS;$('ht').textContent=L.wait>0||!s?'专练'+Teach.name(L.id)+'。看清站位，跟着黄线跑':L.end?(L.end.ok?'做到了':'这次没成')+'。'+L.why:s.pass&&s.pass[0]==='me'&&!L.sent?'按传球，把球给 A。传完马上切':s.shot?'按投篮！'+(L.gap?'离防守 '+L.gap.toFixed(1)+' 米':''):L.ball.to==='me'?'球来了，现在按投篮，接到就出手':s.t};
