@@ -1,0 +1,711 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="跑位模拟">
+<meta name="theme-color" content="#a83a24">
+<title>半场四对四跑位模拟器</title>
+<meta name="claude:search" content="半场 4 对 4 篮球无球跑位训练小游戏。玩家用键盘、鼠标或触屏摇杆控制黄色球员，队友和防守由电脑控制。每回合结束有录像室式复盘：离防守距离的时间轴、关键时刻、更好的跑法对比、从某一刻重打；十回合一节，给出整节报告和热区图。蓝色球场配砖红底色，俯视战术板样式。">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-192.png">
+<link rel="stylesheet" media="print" onload="this.media='all'" href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;500;700&family=ZCOOL+QingKe+HuangYou&display=swap">
+<style>
+:root{color-scheme:light;--bg:#fff;--ink:#1d1512;--brick:#a83a24;--soft:#fbe9e2;--me:#ffd93b;--deep:#8a2d1a}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]){color-scheme:dark;--bg:#17110f;--ink:#f6ece7;--brick:#7d2a1a;--soft:#241814;--deep:#642011}}
+:root[data-theme=dark]{color-scheme:dark;--bg:#17110f;--ink:#f6ece7;--brick:#7d2a1a;--soft:#241814;--deep:#642011}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "Noto Sans SC","PingFang SC","Microsoft YaHei",sans-serif;overflow-x:hidden;-webkit-text-size-adjust:100%}
+h1,h2{font-family:"ZCOOL QingKe HuangYou","Noto Sans SC","PingFang SC",sans-serif;font-weight:400;line-height:1.1;margin:0}
+h1{font-size:30px;font-size:clamp(26px,4vw,38px)}h2{font-size:30px;font-size:clamp(26px,3.6vw,36px)}h3{font-size:18px;margin:0}p{margin:0;max-width:44em}
+.band{padding:36px 16px;padding:clamp(24px,4vw,52px) max(4vw,16px);padding-left:max(4vw,16px,env(safe-area-inset-left,0px));padding-right:max(4vw,16px,env(safe-area-inset-right,0px))}.in{max-width:1240px;margin:auto}
+button,select{font:inherit;color:inherit;cursor:pointer;min-height:44px;touch-action:manipulation;-webkit-tap-highlight-color:transparent}[hidden]{display:none!important}
+:focus-visible{outline:3px solid var(--me);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.top{background:var(--brick);color:#fff;padding-top:max(clamp(12px,2vw,24px),env(safe-area-inset-top,0px));padding-bottom:clamp(14px,2vw,28px)}
+.top header{display:flex;flex-wrap:wrap;gap:8px 24px;align-items:center;justify-content:space-between;margin-bottom:10px}
+#modes{display:flex;background:var(--deep);border-radius:8px;padding:3px}#modes button{border:0;background:none;color:#fff;border-radius:6px;padding:0 16px;min-height:42px;font-weight:700}#modes [aria-pressed=true]{background:var(--me);color:#1d1512}
+.set{display:flex;flex-wrap:wrap;gap:8px}
+.set label{display:flex;align-items:center;gap:6px;font-size:15px}
+.set select{background:var(--deep);color:#fff;border:1px solid #ffffff66;border-radius:6px;padding:0 8px;font-size:16px}.set option{color:#1d1512;background:#fff}
+.board{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);grid-template-rows:auto 1fr;gap:16px 28px;align-items:start}#panel{grid-column:2;grid-row:1/3}#data{grid-column:1;grid-row:2}
+.stage{width:100%;max-width:calc((100vh - 170px)*1.42);min-width:min(100%,440px);justify-self:center}
+body.rep .stage{max-width:calc((100vh - 330px)*1.42)}
+#hint{min-height:52px;display:flex;align-items:center;gap:12px;background:var(--deep);border-radius:8px 8px 0 0;padding:4px 12px;line-height:1.35}
+#clk{font-weight:700;font-size:22px;font-variant-numeric:tabular-nums;color:var(--me);flex:none;min-width:2.2em}
+.court{position:relative;background:#1d5bb8;border-radius:0 0 8px 8px;overflow:hidden}
+#cv{display:block;width:100%;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+#cover{position:absolute;top:0;left:0;right:0;bottom:0;display:flex;flex-direction:column;justify-content:center;align-items:center;background:#0b2a5ccc;text-align:center;padding:16px}
+#cover p{max-width:26em}#cover button{margin-top:14px}
+.go{background:var(--me);color:#1d1512;border:0;border-radius:6px;font-weight:700;padding:0 26px;font-size:18px}
+.line{border:1px solid #ffffff80;background:none;color:#fff;border-radius:6px;padding:0 14px}
+#pad{display:none}
+#zone{flex:1;position:relative;touch-action:none;min-height:190px}
+#stick{position:absolute;left:50%;top:50%;width:150px;height:150px;margin:-75px 0 0 -75px;border-radius:50%;background:#0000003b;border:3px solid #ffffff59;pointer-events:none}
+#stick::before{content:"";position:absolute;top:24px;left:24px;right:24px;bottom:24px;border:1px dashed #ffffff73;border-radius:50%}
+#stick.fast{border-color:var(--me);background:#ffd93b40}
+#knob{position:absolute;left:42px;top:42px;width:60px;height:60px;line-height:60px;border-radius:50%;background:#fff;color:#1d1512;text-align:center;font-weight:700;font-size:15px}
+#stick.fast #knob{background:var(--me)}#stick.gas #knob{background:#c9b8b0}
+#btns{position:relative;flex:none;width:178px;height:190px;align-self:center}
+#btns button{position:absolute;border-radius:50%;padding:0;font-size:19px;font-weight:700;touch-action:none}
+#bS{left:0;top:14px;width:86px;height:86px}#bD{right:0;bottom:0;width:104px;height:104px}
+#bW{right:0;top:0;width:68px;height:68px;font-size:16px!important}#btns button:active{transform:scale(.94)}
+#pad,#hint{user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+#pz{display:none;margin-left:auto;flex:none;min-height:40px;padding:0 12px;font-size:15px}
+#film{margin-top:8px}#tl{display:block;width:100%;height:158px;background:#123d7d;border-radius:8px;touch-action:none;cursor:ew-resize}#tl text{font-family:"Noto Sans SC","PingFang SC",sans-serif;font-size:13px;fill:#fff}
+.ctl{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}.ctl [aria-pressed=true]{background:#fff;color:#1d1512}
+#panel h2{margin-bottom:8px}.keys{display:grid;grid-template-columns:auto minmax(0,1fr);gap:8px 14px;margin:12px 0 0}.keys dt{font-weight:700;color:var(--me)}.keys dd{margin:0}.keys{align-items:start}kbd{display:inline-block;min-width:34px;text-align:center;font:inherit;font-weight:700;color:#1d1512;background:#fff;border-radius:6px;padding:1px 9px;box-shadow:0 3px 0 #00000059}
+.shot{margin:10px 0 0}.sc{display:flex;align-items:center;flex-wrap:wrap;gap:6px 12px}.sc b{font-size:52px;line-height:1;color:var(--me)}.sc span{flex:1 1 9em;line-height:1.4}
+.bars{display:grid;grid-template-columns:auto minmax(0,1fr) 2.4em;gap:6px 10px;align-items:center;margin:14px 0}.bars i{height:10px;background:#00000040;border-radius:5px;overflow:hidden}.bars i::before{content:"";display:block;height:100%;width:var(--w);background:#fff;border-radius:0 4px 4px 0}.bars i.k{background:#0000001a}.bars i.k::before{background:#a83a24}.bars span:nth-child(3n){text-align:right;font-variant-numeric:tabular-nums}
+.num{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px 14px;margin:14px 0 0;padding:14px 0 0;border-top:1px solid #ffffff4d}.num div{font-size:14px;line-height:1.35}.num b{display:block;font-size:22px}
+#panel h2.res{display:flex;align-items:center;gap:12px;border-radius:8px;padding:10px 14px;margin-bottom:12px}#panel h2.in{background:var(--me);color:#1d1512}#panel h2.out{border:2px dashed #ffffff8c}.res svg{flex:none;width:44px;height:44px}
+#mo{list-style:none;padding:0;margin:8px 0 0}#mo li{background:var(--deep);border-radius:6px;margin-bottom:8px;overflow:hidden}
+#mo li>button{width:100%;text-align:left;border:0;background:none;padding:10px 12px;line-height:1.45;font-weight:700}#mo li>button b{color:var(--me);margin-right:4px}
+#mo li.on>button{background:#fff;color:#1d1512}#mo li.on>button b{color:var(--brick)}
+#mo dl{margin:0;padding:10px 12px 12px;display:grid;grid-template-columns:auto minmax(0,1fr);gap:6px 12px}#mo dt{color:var(--me);font-weight:700}#mo dd{margin:0}#mo .again{grid-column:1/-1;justify-self:start;margin-top:4px}
+.good{margin-top:10px}.good button{border:0;background:none;text-decoration:underline;text-underline-offset:3px;padding:0;margin-right:14px}
+#ses{margin-top:20px;border-top:1px solid #ffffff4d;padding-top:14px}#ses header{display:flex;flex-wrap:wrap;justify-content:space-between;gap:2px 12px;margin:0 0 8px}#ses p{font-size:14px;line-height:1.5;margin-top:8px}
+#strip{display:grid;grid-template-columns:repeat(10,minmax(0,1fr));gap:4px}#strip>*{height:50px;min-height:0;border:0;padding:0 0 4px;color:#fff;background:var(--deep);border-radius:4px;display:flex;align-items:flex-end;justify-content:center;font-size:15px;font-weight:700;position:relative;overflow:hidden}#strip>*::before{content:"";position:absolute;left:0;right:0;bottom:0;height:var(--h,0);background:#ffffff40}#strip em{font-style:normal;position:relative}#strip.many{grid-template-columns:repeat(auto-fill,minmax(38px,1fr))}#strip .mk{border-bottom:4px solid #f0702d}#strip .now{box-shadow:inset 0 0 0 2px var(--me)}#strip .cur{background:#fff;color:#1d1512}#strip .cur::before{background:#ffd93b}
+#copybox{width:100%;height:150px;margin-top:8px;font-size:14px}
+@media(max-width:820px){.board{grid-template-columns:minmax(0,1fr);grid-template-rows:none}#panel,#data{grid-column:1;grid-row:auto}.stage,body.rep .stage{max-width:calc((100vh - 270px)*1.42)}}
+@media(max-width:820px),(pointer:coarse){
+ body.play #pad{display:flex;flex:1;gap:8px;margin-top:8px;max-height:380px}body.play #pz{display:block}body.play .stage{display:flex;flex-direction:column;min-height:calc(100vh - 22px);min-height:calc(100dvh - 22px - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px))}body.play .court{flex:none}body.play .top header,body.play #panel,body.play #data,body.play>.band:not(.top),body.play>section:not(.top){display:none}
+ body.play .board{grid-template-columns:minmax(0,1fr)}body.play .top{min-height:100vh;min-height:100dvh;padding-top:8px;padding-top:max(8px,env(safe-area-inset-top,0px));padding-bottom:8px;padding-bottom:max(8px,env(safe-area-inset-bottom,0px));overscroll-behavior:none}
+}
+@media(max-height:480px) and (orientation:landscape){
+ body.play .top{padding:4px 8px;padding-left:max(8px,env(safe-area-inset-left,0px));padding-right:max(8px,env(safe-area-inset-right,0px))}body.play .stage{max-width:none;display:grid;min-height:0;grid-template-columns:160px minmax(0,1fr) 178px;grid-template-rows:auto 1fr;gap:0 12px;align-items:center}
+ body.play #hint{grid-column:2;min-height:36px;padding:2px 10px;font-size:14px}body.play .court{grid-column:2;grid-row:2;width:100%;max-width:calc((100vh - 58px)*1.42);justify-self:center}body.play #pz{min-height:32px;font-size:14px}
+ body.play #pad{display:contents}body.play #zone{grid-column:1;grid-row:1/3;height:calc(100vh - 40px)}body.play #btns{grid-column:3;grid-row:1/3}
+}
+</style>
+<section class="band top"><div class="in">
+<header><h1>半场四对四跑位模拟器</h1>
+<div id="modes" role="group" aria-label="玩法"><button id="mdrill" aria-pressed="true">回合训练</button><button id="mgame" aria-pressed="false">野球局</button></div>
+<button class="line" id="full" hidden>全屏</button>
+<div class="set">
+<label class="d">盯你的人 <select id="type"><option value="random">随机</option><option value="normal">正常盯</option><option value="deny">贴身抢线</option><option value="sag">放你两步</option><option value="watcher">爱看球</option></select></label>
+<label>速度 <select id="speed"><option value=".55">慢</option><option value=".75" selected>中</option><option value="1">实战</option></select></label>
+<label>提示 <select id="tips"><option value="1">开</option><option value="0">关</option></select></label>
+<label>队友掩护 <select id="help"><option value="2">多</option><option value="1">正常</option><option value="0">少</option></select></label>
+<label class="g4" hidden>对手 <select id="lvl"><option value="0">弱</option><option value="1" selected>中</option><option value="2">强</option></select></label>
+<label class="g4" hidden>进球后 <select id="keep"><option value="1">进球方发球</option><option value="0">对方发球</option></select></label>
+</div></header>
+<div class="board">
+<div class="stage">
+<div id="hint" role="status"><span id="clk">18</span><span id="ht">你是黄色的“你”。跑出空位，队友就会传球给你。</span><button class="line" id="pz">暂停</button></div>
+<div class="court"><canvas id="cv" aria-label="半场俯视图"></canvas><div id="cover"><p id="ct">正在载入。如果一直停在这里，说明当前窗口只显示页面、不运行程序。iPhone 直接点开文件、微信里预览文件都是这样，请改用在线链接，在 Safari 里打开。</p><button class="go" id="start" hidden>开始</button></div></div>
+<script>
+window.onerror=function(m,s,l){if(String(m).indexOf('ResizeObserver')>=0)return;var c=document.getElementById('cover');c.hidden=false;document.getElementById('start').hidden=true;document.getElementById('ct').textContent='程序出错了：'+m+'（第 '+l+' 行）。请截图发给 Claude。'};
+</script>
+<div id="film" hidden>
+<svg id="tl" role="slider" tabindex="0" aria-label="回放时间轴，左右方向键移动"></svg>
+<div class="ctl"><button class="line" id="rplay">暂停</button><button class="line" id="rslow" aria-pressed="false">慢放</button><button class="line" id="rheat" aria-pressed="false" hidden>本节热区</button></div>
+</div>
+<div id="pad"><div id="zone" aria-label="移动摇杆"><div id="stick"><div id="knob">跑</div></div></div><div id="btns"><button class="go" id="bS">要球</button><button class="line" id="bW">掩护</button><button class="line" id="bD">投篮</button></div></div>
+</div>
+<div id="panel">
+<div id="how"><h2>怎么操作</h2><div id="rule" hidden><p>先进 5 球赢，每球算 1 分。进球的队继续发球，在三分线外开始，也可以改成对方发球。</p><p style="margin-top:8px">抢到对方投丢的篮板，或者断了球，要先带出三分线才能进攻。</p><p style="margin:8px 0 14px">防守时你盯红圈的人：不按方向会自动跟着他，S 抢断，D 举手封盖。</p></div><p>右手方向键跑动，左手管 A、S、D 和 W。</p><dl class="keys"><dt><kbd>方向键</kbd></dt><dd>慢跑移动</dd><dt><kbd>A</kbd></dt><dd>按住冲刺，Shift 也行。体力有限，只在摆脱的那两步用</dd><dt><kbd>S</kbd></dt><dd>没球时要球，有球时传球。按着方向就传那边的队友</dd><dt><kbd>D</kbd></dt><dd>投篮。球朝你飞来时先按，接到就出手</dd><dt><kbd>W</kbd></dt><dd>叫掩护。没球时来帮你摆脱，有球时来给你挡拆</dd><dt><kbd>空格</kbd></dt><dd>暂停，停下来想一想</dd><dt><kbd>回车</kbd></dt><dd>下一回合</dd></dl><p style="margin-top:12px">手机上用两个拇指。左手按在下方任意位置，摇杆就在那里出现：轻推慢跑，推到底冲刺，摇杆会变黄。右边大圆是投篮，中圆是要球和传球，小圆是叫掩护。防守时中圆抢断，大圆封盖。</p></div>
+<div id="rep" hidden></div>
+<div id="ses"><header><b id="sesn"></b><span id="sesl"></span></header><div id="strip"></div><p id="sesp"></p></div>
+</div>
+<div id="data" hidden></div>
+</div></div></section>
+
+<style>.g{display:grid;grid-template-columns:repeat(auto-fit,minmax(270px,1fr));gap:22px 36px;margin-top:20px}</style>
+<section class="band"><div class="in"><h2>练的时候盯住这三样</h2><div class="g">
+<div><h3>他的视线</h3><p>盯你的人身前有一道扇形，红色是在看你，白色是在看球。变白的时候，他对你的反应会慢半拍，这就是启动的时机。</p></div>
+<div><h3>队友的动作</h3><p>队友突破时，防守会过去补。球往你这边来，就往底线滑；球往另一边去，就提到他身后。有人来给你掩护，等他站稳再跑。</p></div>
+<div><h3>他和你的距离</h3><p>贴着你，就往外骗一步再切后门。放开你，就直接去肘区，或者站到持球人的防守人旁边停住，给队友做掩护。</p></div>
+</div></div></section>
+<section class="band" style="background:var(--soft)"><div class="in"><h2>复盘怎么看</h2><div class="g">
+<div><h3>先看时间轴</h3><p>黄线是你离最近防守人的距离，虚线以上算有空。下面两行对着看：他看球的时候，你有没有在冲刺。两条对得上，跑位的时机就对了。</p></div>
+<div><h3>再看关键时刻</h3><p>电脑会回到那一刻，把十来种跑法各试跑几遍，挑出平均拉开最多的一种，和你当时的结果比。球场上的白色虚线就是那条路线。</p></div>
+<div><h3>然后重打一次</h3><p>点“从这里重打”，会回到出问题之前，由你再跑一遍。同一个局面跑对两三次，比多打十个新回合更容易记住。</p></div>
+</div><p style="margin-top:22px">它练的是看时机和选位置，急停、变向、接球节奏还得去球场练。命中率、评分和拉开的距离都来自模拟，不代表你的真实数据。</p></div></section>
+<script id="sim">
+// 纯模拟逻辑，不碰页面。单位：米、秒。篮筐在 (7.5,1.575)
+const Sim=(()=>{
+const DT=1/60,H={x:7.5,y:1.575},CLOCK=18;
+const SLOTS=[[7.5,8.9],[2.7,7.2],[12.3,7.2],[1.6,2.6],[13.4,2.6]];
+const SPOTS=[[7.5,6],[5,5.4],[10,5.4],[3,2.2],[12,2.2],[2.8,5.3],[12.2,5.3]];
+const TYPE={normal:{g:1.5,wb:.35,man:[1.4,2.6],ball:[.7,1.2],pr:.7},deny:{g:1,wb:.8,man:[2,3.2],ball:[.4,.8],pr:.4},sag:{g:2.6,wb:.25,man:[1.4,2.6],ball:[.7,1.2],pr:.7},watcher:{g:1.6,wb:.35,man:[.8,1.5],ball:[1,1.7],pr:.95}};
+const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y),cl=(v,a,b)=>Math.max(a,Math.min(b,v));
+const unit=(a,b)=>{const d=dist(a,b)||1e-6;return{x:(b.x-a.x)/d,y:(b.y-a.y)/d}};
+const seg=(p,a,b)=>{const dx=b.x-a.x,dy=b.y-a.y,t=cl(((p.x-a.x)*dx+(p.y-a.y)*dy)/(dx*dx+dy*dy||1),0,1);return{d:Math.hypot(p.x-a.x-t*dx,p.y-a.y-t*dy),t}};
+const create=(type,rnd=Math.random,help=2)=>{
+  const R=(a,b)=>a+rnd()*(b-a);
+  if(type==='random')type=['normal','deny','sag','watcher'][Math.floor(rnd()*4)];
+  const s=rnd()<.5?-1:1,st=[[4.9,5.6],[4.6,2.6],[3,4.4]][Math.floor(rnd()*3)];
+  const O=(id,x,y)=>({id,x,y,vx:0,vy:0,o:1,hist:[],tx:x,ty:y});
+  const me=O('me',7.5+s*st[0],st[1]),A=O('A',7.5+R(-1,1),8.9),B=O('B',7.5-s*4.9,7),C=O('C',7.5-s*5.8,2.6);
+  me.user=true;
+  const w={t:0,cl:CLOCK,cleared:true,type,help,pick:null,rnd,R,me,off:[me,A,B,C],def:[],ball:{h:A,x:A.x,y:A.y,z:0},act:{k:'hold',t:0,d:R(1,1.8)},stam:1,callT:0,openT:0,since:0,passed:-9,
+    ev:[],log:[],m:fresh(),standT:0,crowdT:0,hint:null,hintT:0,say:'',shot:null,over:null};
+  for(const o of w.off){const u=unit(o,H),g=o===A?1.1:o===me?TYPE[type].g:1.6;const d={id:'d'+o.id,x:o.x+u.x*g,y:o.y+u.y*g,vx:0,vy:0,man:o,lag:.2,watch:'man',wt:R(.8,1.8),ty:TYPE[o===me?type:'normal'],help:false};w.def.push(d);o.guard=d;for(let i=0;i<60;i++)o.hist.push([o.x,o.y])}
+  return w;
+};
+const steer=(p,tx,ty,max,acc,dt)=>{const dx=tx-p.x,dy=ty-p.y,d=Math.hypot(dx,dy)||1e-6,v=Math.min(max,d*4.5);vel(p,dx/d*v,dy/d*v,acc,dt)};
+const vel=(p,vx,vy,acc,dt)=>{let ax=vx-p.vx,ay=vy-p.vy;const a=Math.hypot(ax,ay),m=acc*dt;if(a>m){ax*=m/a;ay*=m/a}p.vx+=ax;p.vy+=ay};
+const note=(w,good,c,x,t)=>w.ev.push(Object.assign({t:t===undefined?w.t:Math.max(0,t),good,c},x||{}));
+const log=(w,k,x)=>w.log.push(Object.assign({t:w.t,k},x||{}));
+const fresh=()=>({off:0,stand:0,crowd:0,out:0,open:0,sm:0,win:0,used:0,catch:0,cd:0,ot:0,run:0,spr:0,rt:[]});
+const spd=p=>Math.hypot(p.vx,p.vy);
+const near=(w,p,skip)=>{let m=9;for(const d of w.def)if(d!==skip)m=Math.min(m,dist(d,p));return m};
+const lane=(w,a,b)=>{let m=9;for(const d of w.def){const q=seg(d,a,b);if(q.t>.12)m=Math.min(m,q.d+(q.t>.93?.35:0))}return m};
+const safe=(w,a,b)=>{const L=dist(a,b);let m=9;for(const d of w.def){const q=seg(d,a,b);if(q.t<.1)continue;m=Math.min(m,q.d-.36-(q.t>.92?0:1)*Math.max(0,q.t*L/11-.12)*4.2)}return m>.08};
+const watch=(w,d,k,s)=>{d.watch=k;d.wt=s};
+const alert=(w,p=1)=>{for(const d of w.def)if(d.man!==w.ball.h&&w.rnd()<d.ty.pr*p)watch(w,d,'ball',w.R(...d.ty.ball)+.2)};
+const pass=(w,to)=>{const h=w.ball.h;w.buf=0;w.fin=0;w.ast=h===w.me?to:null;w.ball={h:null,from:h,to,x:h.x,y:h.y,sx:h.x,sy:h.y,z:0};w.openT=0;w.since=0;for(const d of w.def)d.help=false;alert(w);log(w,'pass',{a:h.id,b:to.id})};
+// 命中率：先看距离，再看干扰。你：空位准，射程到三分线内一步，越近越高
+const ME=[[0,.92],[1.2,.86],[2.5,.72],[4,.64],[5,.59],[6.1,.53],[6.75,.34],[7.3,.2],[9,.07]],MATE=[[0,.84],[1.2,.74],[2.5,.54],[4,.44],[6.2,.36],[7.3,.3],[9,.12]],GUARD=[[.4,.42],[.8,.6],[1.2,.8],[1.7,1]];
+const curve=(T,x)=>{if(x<=T[0][0])return T[0][1];for(let i=1;i<T.length;i++)if(x<=T[i][0]){const a=T[i-1],b=T[i];return a[1]+(b[1]-a[1])*(x-a[0])/(b[0]-a[0])}return T[T.length-1][1]};
+const chance=(mine,r,d,v)=>curve(mine?ME:MATE,r)*curve(GUARD,d)*(v>3?.85:1);
+const shoot=(w,p)=>{let d=near(w,p);for(const e of w.def)if(e.jump>0)d=Math.min(d,dist(e,p)*.6);const r=dist(p,H);const q=Math.min(.93,chance(!!p.user,r,d,spd(p))*(p.sk||1));w.fin=0;w.shot={by:p,d,r,q,ast:p!==w.me&&w.ast===p,t:0,sx:p.x,sy:p.y,made:w.rnd()<q};{const a=Math.PI*(.14+.72*w.rnd());w.shot.dx=Math.cos(a);w.shot.dy=Math.sin(a);w.shot.rat=w.rnd()<.55?.3:0;w.shot.L=w.R(1.8,2.8)}w.ball.h=null;w.ball.to=null;log(w,'shot',{a:p.id,made:w.shot.made});if(w.shot.ast)note(w,true,'assist',{a:p.id})};
+// 出手后的球：飞向篮筐；进了就穿网落下，没进就磕框弹开
+const FLY=.9,RIM=.24;
+const flight=(s,b)=>{const e=s.t-FLY,mix=(p,q,k)=>{b.x=p[0]+(q[0]-p[0])*k;b.y=p[1]+(q[1]-p[1])*k},far=[H.x+s.dx*RIM,H.y+s.dy*RIM],hit=s.made?[H.x,H.y]:s.rat?[H.x-s.dx*RIM,H.y-s.dy*RIM]:far,out=d=>[far[0]+s.dx*d,far[1]+s.dy*d];
+  if(e<=0){const k=cl(s.t/FLY,0,1);mix([s.sx,s.sy],hit,k);b.z=Math.sin(Math.PI*k);return}
+  if(s.made){mix(hit,hit,1);b.z=-.5*Math.min(1,e/.4);return}
+  if(e<s.rat){const k=e/s.rat;mix(hit,far,k);b.z=.5*Math.sin(Math.PI*k);return}
+  const q=e-s.rat;if(q<.6){mix(far,out(s.L),q/.6);b.z=.9*Math.sin(Math.PI*q/.6)}else{const k=Math.min(1,(q-.6)/.35);mix(out(s.L),out(s.L+.7),k);b.z=.25*Math.sin(Math.PI*k)}};
+const startDrive=(w,h,side,via)=>{const stop={x:7.5+side*1.9,y:3.9};w.act={k:'drive',h,side,stop,via,t:0,ph:0,t0:w.t,m0:{x:w.me.x,y:w.me.y},toMe:Math.sign(stop.x-h.x)===Math.sign(w.me.x-h.x)};alert(w);log(w,'drive',{a:h.id,toMe:w.act.toMe})};
+// 掩护：队友 o 去挡 h 的防守人 g。go 跑过来，set 站定，roll 转身往篮下顺
+// off 给没球的你，my 给持球的你，pnr 队友之间的挡拆
+const startPick=(w,kind,o,h)=>{const g=h.guard,me=w.me,pk={kind,o,h,g,st:'go',t:0,p:{x:o.x,y:o.y},goal:null,hit:0,side:1};
+  if(kind==='off'){const b=w.ball.h||w.ball.to;let bs=-99;for(const s of SPOTS){const c={x:s[0],y:s[1]},d=dist(c,me);if(d<2.2||d>7.5||dist(c,b)<3)continue;let oth=9;for(const e of w.def)if(e!==g)oth=Math.min(oth,dist(e,c));const v=Math.min(oth,2.5)+Math.min(lane(w,b,c),1.2)*.8-Math.abs(d-3.8)*.3;if(v>bs){bs=v;pk.goal=c}}if(!pk.goal)pk.goal={x:7.5,y:6}}
+  else{const u=unit(h,H);pk.side=(-u.y>0)===(h.x<7.5)?1:-1;if(Math.abs(h.x-7.5)<1.2&&w.rnd()<.5)pk.side*=-1}
+  w.pick=pk;log(w,'screen',{a:o.id,b:h.id,kind})};
+const near2=(w,p,skip)=>w.off.filter(o=>o!==w.me&&o!==p&&o!==skip).sort((a,b)=>dist(a,p)-dist(b,p))[0];
+const movePick=(w,dt)=>{const pk=w.pick;if(!pk)return;const me=w.me,{o,g,h}=pk,b=w.ball.h||w.ball.to;pk.t+=dt;
+  if(b===o||(pk.kind==='my'&&b!==me)||(pk.kind==='off'&&b===me)||(pk.kind==='pnr'&&b!==h)){w.pick=null;return}
+  const u=unit(h,H),lx=-u.y*pk.side,ly=u.x*pk.side;
+  if(pk.st==='go'){
+    if(pk.kind==='off'){const q=unit(g,pk.goal);pk.p={x:g.x+q.x*.85,y:g.y+q.y*.85}}else pk.p={x:g.x+lx*.85,y:g.y+ly*.85};
+    if(dist(o,pk.p)<.42){pk.st='set';pk.t=0;pk.p={x:o.x,y:o.y};if(pk.kind!=='off')pk.goal={x:cl(o.x+lx*1.3+u.x*1.3,1,14),y:cl(o.y+ly*1.3+u.y*1.3,1.4,7)}}
+    else if(pk.t>3.6)w.pick=null}
+  else if(pk.st==='set'){
+    const by=pk.kind==='off'?dist(me,pk.goal)<dist(o,pk.goal)-.2:pk.kind==='my'?dist(me,H)<dist(o,H)-.1||(pk.hit&&dist(me,o)>1.6):w.act.k==='drive'&&w.act.t>.55;
+    if(by&&pk.out===undefined)pk.out=pk.t;
+    if((pk.out!==undefined&&pk.t>pk.out+.2)||pk.t>2.8){pk.st='roll';pk.t=0;const s=o.x<7.5?-1:1;pk.p={x:7.5+s*1.1,y:2.8}}}
+  else if(pk.t>1.7)w.pick=null};
+const MIX={2:[.2,.4,.72],1:[.3,.6,.82],0:[.44,.88,.95]};
+const next=(w)=>{
+  const h=w.ball.h,r=w.rnd(),last=w.lastAct;w.act={k:'hold',t:0,d:w.R(.7,1.3)};
+  if(!h||h===w.me)return;
+  if(w.game&&near(w,h)>1.45&&dist(h,H)<6.4&&w.rnd()<.4){shoot(w,h);return}
+  const mates=w.off.filter(o=>o!==w.me&&o!==h);
+  const pickK=r=>{const m=MIX[w.help];return r<m[0]?'drive':r<m[1]?'swing':r<m[2]?'screen':'pnr'};let k=pickK(r);if(k===last)k=pickK(w.rnd());w.lastAct=k;
+  if(k==='drive')startDrive(w,h,h.x<5?1:h.x>10?-1:w.rnd()<.5?1:-1);
+  else if(k==='swing'){const o=mates.filter(m=>lane(w,h,m)>.7&&safe(w,h,m)&&dist(h,m)<9.5&&near(w,m)>1).sort((a,b)=>dist(h,a)-dist(h,b))[0];if(o)pass(w,o)}
+  else if(k==='pnr'){startPick(w,'pnr',near2(w,h),h);w.act={k:'pnr',t:0}}
+  else{startPick(w,'off',near2(w,w.me,h),w.me);w.act={k:'screen',t:0}}
+};
+const best=(w)=>{ // 提示圈：估算哪里最容易接到球
+  const me=w.me,b=w.ball.h||w.ball.to,pk=w.pick;if(pk&&pk.goal&&pk.st==='set'&&pk.kind!=='pnr'||pk&&pk.kind==='off'&&pk.st==='go')return{x:pk.goal.x,y:pk.goal.y};if(!b||b===me)return null;let top=null,bs=-99;
+  for(let x=1.5;x<=13.5;x+=1)for(let y=1.4;y<=7;y+=.8){
+    const c={x,y},r=dist(c,H);if(r>6.15||r<1.3||dist(c,b)<3)continue;
+    const tu=dist(c,me)/4.8;let mar=9,oth=9;
+    for(const d of w.def){const q=dist(c,d);if(d===me.guard&&!d.help)mar=q/4.6+(d.watch==='ball'?.5:.2)-tu;else oth=Math.min(oth,q)}
+    if(oth<1.2)continue;let mate=9;for(const o of w.off)if(o!==me)mate=Math.min(mate,dist(o,c));
+    let sc=cl(mar,-1,.7)*2.2+Math.min(oth,2.4)*.6+Math.min(lane(w,b,c),1.2)*1.3-tu*.45+Math.min(mate,3)*.25;
+    for(const s of SPOTS)if(Math.hypot(s[0]-x,s[1]-y)<.8)sc+=.35;
+    if(w.hint&&dist(w.hint,c)<.3)sc+=.45;if(w.dwell>1&&dist(c,me)<2.4)sc-=2.2;if(sc>bs){bs=sc;top=c}
+  }return top;
+};
+const advise=w=>{
+  const me=w.me,g=me.guard,h=w.ball.h,a=w.act;
+  if(w.shot)return'';
+  const pk=w.pick;
+  if(h===me){const op=near(w,me)>1.4,in_=dist(me,H)<6.3;if(op&&in_)return'空了，直接投！';
+    if(pk&&pk.kind==='my')return pk.st==='go'?pk.o.id+' 来给你挡人，护住球，等他站稳':pk.st==='set'?'挡住了！贴着 '+pk.o.id+' 的肩膀往黄圈运':pk.o.id+' 往篮下顺了。有人补你，就传给他';
+    return op?'太远了，往里运一步或传球':'他贴上来了。叫个掩护，或者传球再跑'}
+  if(!h)return w.ball.to===me?w.buf?'好，接到就出手':'球来了，停稳。现在按投篮，接到就出手':'球在空中，防守都在看球，快动';
+  if(a.k==='drive')return a.toMe?h.id+' 朝你这边突破，往底线滑开':h.id+' 往另一边突破，跟到他身后的空当';
+  if(a.k==='screen'&&pk)return pk.st==='go'?pk.o.id+' 来给你掩护，先等一下，看好黄圈':pk.o.id+' 站稳了，擦着他的肩膀冲到黄圈';
+  if(a.k==='pnr'&&pk)return pk.o.id+' 给 '+h.id+' 做挡拆，防守要乱了，准备动';
+  if(w.t-w.passed<1.5)return'传完马上动，别站着看';
+  if(g.watch==='ball')return'他扭头看球了，现在冲！';
+  if(dist(me,h)<3.2&&dist(me,h.guard)>1.4)return'离持球人太近了，拉开';
+  if(w.type==='deny')return'他挡在传球路线上。往外骗一步，切后门';
+  if(w.type==='sag')return'他放开你了。去肘区要球，或者去给 '+h.id+' 做掩护';
+  if(w.standT>1.6)return'站太久了，换个地方';
+  return'慢慢走，把他带过去，等他扭头';
+};
+const step=(w,inp)=>{
+  const dt=DT,me=w.me,m=w.m;w.t+=dt;
+  if(w.over){w.over.t+=dt;}
+  const ball=w.ball;let h=ball.h;
+  // 投篮飞行
+  if(w.shot){const s=w.shot;s.t+=dt;flight(s,ball);
+    if(s.t>=FLY&&!w.over)w.over={t:0,k:s.by===me?'my':'mate',made:s.made,ast:!!s.ast}}
+  const live=!w.shot&&!w.over;
+  // 你
+  if(w.rel>0){w.rel-=dt;vel(me,0,0,16,dt);if(w.rel<=0&&h===me&&live){const d=near(w,me);shoot(w,me);note(w,d>1.2,d>1.2?'shot':'contest',{d})}}
+  else{const L=Math.min(1,Math.hypot(inp.x,inp.y)),sp=inp.sprint&&!w.gas&&L>.1;w.sprinting=sp;if(w.stam<=.01)w.gas=1;if(w.stam>.4)w.gas=0;let v=(sp?5.7:2.7)*(h===me?.72:1);if(ball.to===me)v*=.75;if(!live)v*=.4;const n=Math.hypot(inp.x,inp.y)||1;vel(me,inp.x/n*v*L,inp.y/n*v*L,17,dt)}
+  w.stam=cl(w.stam+(w.sprinting?-.42:.2)*dt,0,1);
+  w.callT=Math.max(0,w.callT-dt);
+  // d 投篮（球在飞来时先按，接到就出手）；s 没球要球、有球传球
+  if(live&&inp.d&&w.cleared){if(h===me){if(!(w.rel>0))w.rel=.28}else if(ball.to===me)w.buf=1}
+  if(live&&inp.s&&h!==me&&ball.to!==me&&w.callT<=0){w.callT=1;watch(w,me.guard,'man',.9)}
+  if(live&&inp.s&&h===me&&!(w.rel>0)&&w.since>.3){
+    const o=w.off.filter(o=>o!==me).map(o=>{const u=unit(me,o);return{o,s:Math.min(lane(w,me,o),1.2)*2+Math.min(near(w,o),2)*.5+(Math.hypot(inp.x,inp.y)>.2?(u.x*inp.x+u.y*inp.y)*1.5:0)}}).sort((a,b)=>b.s-a.s)[0].o;
+    pass(w,o);w.passed=w.t;w.pm={x:me.x,y:me.y,t:w.t};h=null}
+  // w 叫掩护：有球是挡拆，没球是给你做无球掩护。被贴住时队友也会自己来
+  if(live&&w.cleared&&!w.pick&&!(w.rel>0)){const lv=w.help;
+    if(h===me&&(inp.w||(lv&&w.since>(lv>1?.5:1.2)&&near(w,me)<1.3&&!w.myPk))){w.myPk=1;startPick(w,'my',near2(w,me),me)}
+    else if(inp.w&&h&&h!==me&&w.act.k==='hold'){startPick(w,'off',near2(w,me,h),me);w.act={k:'screen',t:0}}}
+  if(h!==me)w.myPk=0;
+  // 传球飞行
+  const B=w.ball;
+  if(live&&B.to){const q=B.to,d=dist(B,q),v=11*dt;
+    if(d<.35){B.h=q;w.since=0;if(q===me){if(w.buf)w.rel=.2;m.catch++;const n=near(w,me);m.cd=Math.max(m.cd,n);note(w,true,'catch',{d:n,x:me.x,y:me.y})}B.to=null;w.act={k:'hold',t:0,d:w.R(.6,1.2)};if(q!==me&&w.cleared&&dist(q,H)<3.2&&near(w,q)>.8&&(B.from===me||w.cl-w.t<7||w.rnd()<.3))w.fin=.25}
+    else{B.x+=(q.x-B.x)/d*Math.min(v,d);B.y+=(q.y-B.y)/d*Math.min(v,d);B.z=.12;
+      if(Math.hypot(B.x-B.sx,B.y-B.sy)>.9&&d>.5)for(const e of w.def)if(!w.over&&dist(e,B)<(e.user?.5:.36)){w.over={t:0,k:'steal',by:B.from===me,who:e};if(B.from===me||q===me)note(w,false,B.from===me?'badpass':'steal')}}
+  }
+  h=B.h;
+  if(h){const u=unit(h,H);B.x=h.x+(u.y>0?-.35:.35)*1;B.y=h.y-.15;B.z=0;w.since+=dt}
+  if(live&&w.fin>0&&h&&h!==me){w.fin-=dt;if(w.fin<=0){shoot(w,h);h=null}}
+  if(live&&!w.cleared&&h&&dist(h,H)>7.05){w.cleared=true;w.cl=w.t+CLOCK;w.act={k:'hold',t:0,d:w.R(.4,.9)};log(w,'clear',{a:h.id})}
+  // 队友
+  if(live)movePick(w,dt);else w.pick=null;
+  const a=w.act;a.t+=dt;
+  if(live&&h&&h!==me&&!w.cleared){if(w.since>.7&&dist(me,H)>7.1&&lane(w,h,me)>.7&&safe(w,h,me)&&near(w,me)>1.2)pass(w,me)}
+  else if(live&&h&&h!==me&&!w.shot){
+    const clock=w.cl-w.t,dg=near(w,me),ln=lane(w,h,me),r=dist(me,H),g=me.guard;
+    const rim=r<3.4&&dist(g,H)>r+.2&&dg>.85;
+    const ok=w.t>.8&&w.t-w.passed>1&&ln>.55&&safe(w,h,me)&&dist(h,me)>1.8&&(r<6.3?(dg>(w.callT>0?1.3:1.75)||rim):(w.callT>0&&dg>1.6));
+    w.openT=ok?w.openT+dt:0;
+    if(w.openT>(w.callT>0||a.k==='drive'?.14:.3)&&w.since>.35)pass(w,me);
+    else if(a.k==='hold'){
+      const bd=h.guard;w.scr=dist(me,bd)<1.2&&spd(me)<.7?(w.scr||0)+dt:0;
+      if(w.scr>.22&&w.since>.4){note(w,true,'screen',{a:h.id});const sd=Math.sign(me.x-h.x)||1;w.screened=w.t;startDrive(w,h,sd,{x:me.x+sd*.9,y:me.y+.3});w.scr=0}
+      else if(clock<3)startDrive(w,h,h.x<7.5?1:-1);
+      else if(a.t>a.d)next(w);
+    }else if(a.k==='drive'){
+      if(a.ph===0){if((dist(h,a.stop)<.45||a.t>2.3)){a.ph=1;a.t=0;
+          const mv=Math.hypot(me.x-a.m0.x,me.y-a.m0.y);if(w.t-(w.screened||-9)>3)note(w,mv>1.2,mv>1.2?'drive':'nodrive',{a:h.id},a.t0)}}
+      else if(a.t>.75){const o=w.off.filter(o=>o!==me&&o!==h&&lane(w,h,o)>.55&&safe(w,h,o)&&near(w,o)>(dist(o,H)<3.2?.85:1.2)).sort((x,y)=>dist(x,H)-dist(y,H))[0];
+        if(clock<4||(near(w,h)>1.25&&w.rnd()<.35))shoot(w,h);else if(o)pass(w,o);else if(a.t>1.3)shoot(w,h)}
+      for(const d of w.def)d.help=false;
+      if(w.ball.h===h&&!w.shot&&(a.t>.25||a.ph)){const p={x:h.x+(H.x-h.x)*.4,y:h.y+(H.y-h.y)*.4};const c=w.def.filter(d=>d!==h.guard&&!d.user).sort((x,y)=>dist(x,p)-dist(y,p))[0];if(dist(c,p)<3.4)c.help=true}
+    }else if(a.k==='screen'){
+      if(!w.pick||w.pick.st==='roll')w.act={k:'hold',t:0,d:w.R(.5,.9)}
+    }else if(a.k==='pnr'){const pk=w.pick;
+      if(!pk)w.act={k:'hold',t:0,d:.4};
+      else if(pk.st==='set'&&pk.t>.12){const u=unit(h,H),lx=-u.y*pk.side,ly=u.x*pk.side;startDrive(w,h,lx>0?1:-1,{x:pk.o.x+lx*.75-u.x*.2,y:pk.o.y+ly*.75-u.y*.2})}
+    }
+  }
+  if(live&&h===me&&w.act.k!=='hold')w.act={k:'hold',t:0,d:1};
+  if(live&&h===me){for(const d of w.def)d.help=false; // 你运球突破了，旁边的防守会过来补
+    if(w.since>.15&&dist(me,H)<6&&(dist(me.guard,me)>1.45||dist(me.guard,H)>dist(me,H)+.1)){const p={x:me.x+(H.x-me.x)*.35,y:me.y+(H.y-me.y)*.35},c=w.def.filter(d=>d!==me.guard&&!d.user).sort((x,y)=>dist(x,p)-dist(y,p))[0];if(dist(c,p)<3)c.help=true}}
+  if(!w.shot&&live&&w.t>w.cl){w.over={t:0,k:'clock'};if(h!==me)note(w,false,'clock')}
+  const mates=w.off.filter(o=>o!==me);w.slT=(w.slT||0)-dt;
+  if(w.slT<=0){w.slT=.7;const used=[];for(const o of mates){if(o===w.ball.h||o===w.ball.to){used.push(o);continue}}
+    for(const o of mates){if(used.includes(o))continue;let bs=-99,bt;for(const s of SLOTS){const c={x:s[0],y:s[1]};let v=-dist(o,c)*.4+Math.min(dist(c,me),4.5)*.8;for(const q of used)v+=Math.min(q!==w.ball.h?Math.hypot(q.tx-c.x,q.ty-c.y):dist(q,c),4.5);if(v>bs){bs=v;bt=c}}o.tx=bt.x;o.ty=bt.y;used.push(o)}}
+  const pk=w.pick,wall=pk&&pk.st==='set'?pk.o:null;
+  for(const o of mates){const A=w.act;
+    if(!live)vel(o,0,0,8,dt);
+    else if(A.k==='drive'&&A.h===o&&o===w.ball.h){if(A.ph)vel(o,0,0,12,dt);else{const v=A.via&&!A.vd?A.via:A.stop;if(A.via&&dist(o,A.via)<.6)A.vd=1;steer(o,v.x,v.y,4.7,11,dt)}}
+    else if(pk&&pk.o===o)wall?vel(o,0,0,22,dt):steer(o,pk.p.x,pk.p.y,pk.st==='go'?4.9:4.6,12,dt);
+    else if(o===w.ball.h&&!w.cleared)steer(o,cl(7.5+(o.x-7.5)*.8,3.5,11.5),9.2,4.4,10,dt);
+    else if(o===w.ball.h){const y=Math.max(o.y,o.ty>6?6.8:0);steer(o,o.x+Math.sin(w.t*2.2)*.12,y,2.4,8,dt)}
+    else if(o===w.ball.to)vel(o,0,0,10,dt);
+    else steer(o,o.tx,o.ty,3.5,8,dt)}
+  // 防守
+  const src=w.ball.h||w.ball;
+  for(const d of w.def){const o=d.man,on=o===w.ball.h;d.wt-=dt;
+    if(d.wt<=0){d.watch==='man'&&!on?watch(w,d,'ball',w.R(...d.ty.ball)):watch(w,d,'man',w.R(...d.ty.man))}
+    if(on)d.watch='man';
+    const drv=on&&w.act.k==='drive';
+    d.lag+=((d.watch==='ball'?.55:drv?.3:.2)-d.lag)*Math.min(1,dt*7);
+    const q=o.hist[Math.max(0,o.hist.length-1-Math.round(d.lag/dt))],P={x:q[0],y:q[1]},uh=unit(P,H),dh=dist(P,H);let tx,ty,mx=(o===me?4.9:4.6)+(d.df||0);
+    if(d.help&&w.ball.h&&w.ball.h!==o){const b=w.ball.h,u=unit(b,H);tx=b.x+u.x*1.15;ty=b.y+u.y*1.15}
+    else if(on?w.since>.1||h===o&&w.ball.from!==undefined&&w.since>.1:w.ball.to===o&&Math.hypot(w.ball.x-w.ball.sx,w.ball.y-w.ball.sy)>2.8){tx=P.x+uh.x*Math.min(.95,dh*.6);ty=P.y+uh.y*Math.min(.95,dh*.6);if(drv)mx=4.15}
+    else{const ub=unit(P,src),wb=d.ty.wb;let x=uh.x*(1-wb)+ub.x*wb,y=uh.y*(1-wb)+ub.y*wb;const n=Math.hypot(x,y)||1;let g=d.ty.g+(d.watch==='ball'?.4:0)+Math.max(0,dist(P,src)-6)*.12;g=Math.min(g,Math.max(.7,dh*.6));tx=P.x+x/n*g;ty=P.y+y/n*g}
+    if(d.slow>0){d.slow-=dt;mx*=.35}
+    if(d.user){const I=w.dinp||{x:0,y:0},L=Math.min(1,Math.hypot(I.x,I.y));d.want={x:tx,y:ty};d.jump=Math.max(0,(d.jump||0)-dt);d.cool=Math.max(0,(d.cool||0)-dt);
+      if(live&&I.d&&d.cool<=0){d.jump=.5;d.cool=1;d.slow=Math.max(d.slow||0,.35)}
+      if(live&&I.s&&d.cool<=0){d.cool=1;const b=w.ball.h;if(b&&dist(d,b)<1.2&&w.rnd()<.24){w.over={t:0,k:'steal',who:d}}else d.slow=.45}
+      const sp=I.sprint&&!w.dgas&&L>.1;w.dst=cl((w.dst===undefined?1:w.dst)+(sp?-.36:.2)*dt,0,1);if(w.dst<=.01)w.dgas=1;if(w.dst>.4)w.dgas=0;
+      if(live&&L>.1){const v=(sp?5.7:3.9)*(d.slow>0?.4:1)*L,n=Math.hypot(I.x,I.y)||1;vel(d,I.x/n*v,I.y/n*v,17,dt);continue}}
+    if(!live)vel(d,0,0,8,dt);else steer(d,tx,ty,mx,12.5,dt)}
+  // 移动、碰撞、边线
+  const all=[...w.off,...w.def];for(const p of all){p.x=cl(p.x+p.vx*dt,.4,14.6);p.y=cl(p.y+p.vy*dt,.4,10.2)}
+  const push=(p,q,r,f)=>{const d=dist(p,q);if(d<r&&d>1e-6){const u=unit(q,p),k=(r-d);p.x+=u.x*k*f;p.y+=u.y*k*f;q.x-=u.x*k*(1-f);q.y-=u.y*k*(1-f)}};
+  for(const d of w.def){for(const o of w.off){if(o===wall&&d===pk.g&&!pk.hit&&dist(d,o)<.92&&spd(pk.h)>1.8){const u=unit(d,o);if(d.vx*u.x+d.vy*u.y>.6){pk.hit=1;d.slow=.5}}push(d,o,o===me||o===wall?.84:.7,(o===wall||spd(o)<.7)?1:.6)}for(const e of w.def)if(e!==d)push(d,e,.7,.5)}
+  for(const o of mates)push(me,o,.72,o===wall?1:.7);
+  for(const o of w.off){o.hist.push([o.x,o.y]);if(o.hist.length>60)o.hist.shift()}
+  // 统计
+  if(live&&w.ball.h===me){w.hold=(w.hold||0)+dt;if(w.hold>3&&!m.held){m.held=1;note(w,false,'hold')}}else w.hold=0;
+  w.isOpen=false;if(live){const v0=spd(me);m.run+=v0*dt;if(v0>4.2&&!w.spr){w.spr=1;m.spr++}else if(v0<3)w.spr=0}
+  if(live&&!w.cleared){w.hint=null;w.say=w.ball.h===me?'先把球带出三分线，才能进攻':w.ball.h?w.ball.h.id+' 在往外带球，先散开站位':'球在空中'}
+  else if(live){h=w.ball.h;const v=spd(me),g=me.guard,scr=dist(me,(h&&h.guard)||me)<1.3||w.act.k==='screen';
+    if(h!==me&&w.ball.to!==me){m.off+=dt;
+      if(v<.6&&!scr){w.standT+=dt;if(w.standT>1)m.stand+=dt;if(w.standT>2.2&&!w.sf){w.sf=1;note(w,false,'stand',{},w.t-2)}}else if(v>1.2){w.standT=0;w.sf=0}
+      if(h&&h!==me){let c=dist(me,h)<3||mates.some(o=>dist(o,me)<2.2&&!(pk&&pk.o===o));c=c&&!scr&&w.t>1;if(c){m.crowd+=dt;w.crowdT+=dt;if(w.crowdT>1.3&&!w.cf){w.cf=1;note(w,false,'crowd',{},w.t-1)}}else{w.crowdT=0;w.cf=0}}
+      if(dist(me,H)>6.75)m.out+=dt;
+      const d=near(w,me);const good=dist(me,H)<6.25&&dist(me,src)>2.8&&lane(w,src,me)>.5;w.isOpen=good&&d>1.5;if(w.isOpen)m.ot+=dt;m.sm+=((good?d:0)-m.sm)*dt*6;if(w.t>1)m.open=Math.max(m.open,m.sm);
+      if(g.watch==='ball'&&w.act.k!=='screen'){if(!w.win)w.win={t:w.t,x:me.x,y:me.y,v:0,g0:dist(me,g),g1:0};w.win.v=Math.max(w.win.v,v);if(w.win.rt===undefined&&v>3.4)w.win.rt=w.t-w.win.t;w.win.g1=Math.max(w.win.g1,dist(me,g))}
+    }
+    if(w.win&&(g.watch==='man'||h===me||w.ball.to===me)){const q=w.win;w.win=null;if(w.t-q.t>.45){m.win++;if(q.rt!==undefined)m.rt.push(q.rt);const mv=q.v>3.4||Math.hypot(me.x-q.x,me.y-q.y)>1.3,gain=q.g1>q.g0+.6||h===me||w.ball.to===me;if(mv&&!gain){m.used+=.4;note(w,false,q.rt>.5?'late':'badrun',{rt:q.rt,dur:w.t-q.t},q.t)}else if(mv){m.used++;note(w,true,'win',{rt:q.rt},q.t)}else note(w,false,'miss',{dur:w.t-q.t},q.t)}}
+    if(w.pm&&w.t-w.pm.t>1.2){if(h!==me){const mv=Math.hypot(me.x-w.pm.x,me.y-w.pm.y)>1.5;note(w,mv,mv?'passmove':'passstand',{},w.pm.t)};w.pm=null}
+    if(!w.dp||dist(w.dp,me)>1.3){w.dp={x:me.x,y:me.y};w.dwell=0}else w.dwell+=dt;w.hintT-=dt;if(w.hintT<=0){w.hintT=.35;w.hint=best(w);w.say=advise(w)}
+  }else w.hint=null;
+};
+const score=w=>{const m=w.m,o=Math.max(m.off,.5),p=v=>Math.round(cl(v,0,100));
+  const r={open:p(m.catch?Math.max((m.cd-.8)/1.2*100,Math.min(70,(m.open-1)/1.2*70)):Math.min(60,(m.open-1)/1.2*60)),time:m.win?p(m.used/m.win*100):null,still:p(100-m.stand/o*190),space:p(100-m.crowd/o*260-Math.max(0,m.out/o-.35)*130)};
+  const ws=[[r.open,40],[r.time,25],[r.still,15],[r.space,20]].filter(q=>q[0]!==null);r.total=Math.round(ws.reduce((s,q)=>s+q[0]*q[1],0)/ws.reduce((s,q)=>s+q[1],0));if(w.shot&&w.shot.ast)r.total=Math.min(100,r.total+10);if(m.held)r.total=Math.round(r.total*.75);if(w.over&&w.over.k==='clock')r.total=Math.min(r.total,60);return r};
+const clone=w=>{const M=new Map(),c=v=>{if(v===null||typeof v!=='object')return v;if(M.has(v))return M.get(v);const o=Array.isArray(v)?[]:{};M.set(v,o);for(const k in v)o[k]=c(v[k]);return o};return c(w)};
+const reseed=(w,rnd)=>{w.rnd=rnd;w.R=(a,b)=>a+rnd()*(b-a);return w};
+const cands=w=>{const me=w.me,s=me.x<7.5?0:1,b=w.ball.h||w.ball.to,c=SPOTS.map(q=>({x:q[0],y:q[1]}));c.push({x:6.5,y:2.7},{x:8.5,y:2.7},{x:s?8.5:6.5,y:2.7,bait:1},{x:s?10:5,y:5.4,bait:1},{x:7.5,y:6,bait:1});if(w.hint)c.push({x:w.hint.x,y:w.hint.y});return c.filter(q=>dist(q,me)>1&&(!b||dist(q,b)>2.6))};
+const TRY=2.4; // 每次试跑看之后 2.4 秒
+const trial=(w0,q,rnd)=>{const w=reseed(clone(w0),rnd),me=w.me,i={x:0,y:0,sprint:false,d:false,s:false},path=[[me.x,me.y]],u=unit(q,me);const sm=w.m.sm;w.m=fresh();w.m.sm=sm;w.ev=[];w.log=[];w.win=null;
+  for(let n=0;n<TRY/DT&&!w.over&&!w.shot&&w.ball.h!==me;n++){const d=dist(me,q);if(q.bait&&n<33){i.x=u.x;i.y=u.y;i.sprint=false}else if(d<.35){i.x=i.y=0;i.sprint=false}else{i.x=(q.x-me.x)/d;i.y=(q.y-me.y)/d;i.sprint=true}
+    step(w,i);if(n%6===5)path.push([me.x,me.y])}
+  return{v:Math.max(w.m.open,w.m.cd),got:w.m.catch,path}};
+// ---------- 野球局 ----------
+// 接着场上的站位开始一次进攻。off、def 各四人，第 i 个互相对位
+const build=o=>{const rnd=Math.random,R=(a,b)=>a+rnd()*(b-a);const cp=(p,off)=>({id:p.id,x:p.x,y:p.y,vx:p.vx||0,vy:p.vy||0,o:off,hist:[],tx:p.x,ty:p.y,user:!!p.user,sk:p.sk||1,df:p.df||0});
+  const off=o.off.map(p=>cp(p,1)),me=off[o.star],h=off[o.h],def=o.def.map((p,i)=>Object.assign(cp(p,0),{man:off[i],lag:.2,watch:'man',wt:R(.8,1.8),ty:TYPE[off[i]===me?o.type:'normal'],help:false}));
+  def.forEach((d,i)=>{off[i].guard=d});for(const p of off)for(let i=0;i<60;i++)p.hist.push([p.x,p.y]);
+  return{t:0,cl:o.cleared?CLOCK:CLOCK+8,cleared:!!o.cleared,game:1,type:o.type,help:o.help,pick:null,rnd,R,me,off,def,ball:{h,x:h.x,y:h.y,z:0},act:{k:'hold',t:0,d:R(.6,1.2)},stam:o.stam===undefined?1:o.stam,dst:o.stam,callT:0,openT:0,since:0,passed:-9,ev:[],log:[],m:fresh(),standT:0,crowdT:0,hint:null,hintT:0,say:'',shot:null,over:null}};
+// 电脑替进攻主角做决定（对手用）
+const brain=w=>{const me=w.me,i={x:0,y:0,sprint:false},go=(p,s)=>{const d=dist(me,p);if(d>.3){i.x=(p.x-me.x)/d;i.y=(p.y-me.y)/d;i.sprint=!!s}},pk=w.pick;
+  if(w.shot||w.over||w.rel>0)return i;
+  if(w.ball.h===me){if(!w.cleared){go({x:cl(me.x,3.5,11.5),y:9.6},true);return i}
+    const n=near(w,me),r=dist(me,H),q=chance(false,r,n,0),late=w.cl-w.t<4;if(w.since>.25&&(q*(me.sk||1)>(r<3?.55:.43)||(w.since>1.3&&q*(me.sk||1)>.36&&r<6.2)||(late&&r<6.5))){i.d=true;return i}
+    if(pk&&pk.kind==='my'){if(pk.st==='set')go(pk.goal,true);return i}
+    if(w.since>1.6){i.s=true;return i}if(r>6)go({x:7.5+(me.x-7.5)*.6,y:4.5});return i}
+  if(w.hint&&!(pk&&pk.kind==='off'&&pk.st==='go'))go(w.hint,me.guard.watch==='ball'||w.act.k==='drive'||!!pk);return i};
+// 对手强度：命中率倍数、防守脚步加成
+const LV=[[1,-.15],[1.32,.15],[1.6,.4]];
+const WIN=5,SETT=2.1;
+const gameNew=o=>{const lv=LV[o.lv===undefined?1:o.lv],P=(id,x,y,user)=>({id,x,y,vx:0,vy:0,user,sk:/\d/.test(id)?lv[0]:1,df:/\d/.test(id)?lv[1]:0}),T=[[P('me',11.8,6,true),P('A',7.5,8.6),P('B',2.8,7),P('C',1.8,2.8)],[P('1',10.8,5),P('2',7.5,7.4),P('3',4,6),P('4',3.2,2.8)]];
+  return{sc:[0,0],side:0,ph:'set',t:0,T,w:null,o,hi:1,ball:{x:7.5,y:8.6,z:0},msg:'我们先发球',st:{fg:0,fa:0,ast:0,reb:0,stl:0,to:0,ot:0,ofg:0,ofa:0},stam:1,n:0,done:[]}};
+const starOf=g=>g.side===0?0:Math.random()<.5?0:Math.floor(Math.random()*4);
+const poss=(g,h,cleared)=>{const star=g.side===0?0:g.star===undefined?starOf(g):g.star;g.star=undefined;let ty=g.o.type;if(ty==='random')ty=['normal','deny','sag','watcher'][Math.floor(Math.random()*4)];
+  g.w=build({off:g.T[g.side],def:g.T[1-g.side],star,h,cleared,type:g.side===0?ty:'normal',help:g.side===0?g.o.help:1,stam:g.stam});g.T[g.side]=g.w.off;g.T[1-g.side]=g.w.def;g.ph='live';g.t=0;g.n++;g.fresh=1};
+const dead=(g,side,msg)=>{g.side=side;g.ph='set';g.t=0;g.msg=msg;g.star=starOf(g);const T=g.T[side],c=[0,1,2,3].filter(i=>i!==g.star).sort((a,b)=>dist(T[a],{x:7.5,y:8.9})-dist(T[b],{x:7.5,y:8.9}));g.hi=c[0];g.ball={x:T[g.hi].x,y:T[g.hi].y,z:0}};
+const roam=(p,inp,dt,g)=>{const L=Math.min(1,Math.hypot(inp.x,inp.y)),n=Math.hypot(inp.x,inp.y)||1,sp=inp.sprint&&g.stam>.05,v=(sp?5.7:3.2)*L;vel(p,inp.x/n*v,inp.y/n*v,17,dt);g.stam=cl(g.stam+(sp&&L>.1?-.4:.25)*dt,0,1)};
+const settle=(g,dt)=>{const all=g.T[0].concat(g.T[1]);for(const p of all){p.x=cl(p.x+p.vx*dt,.4,14.6);p.y=cl(p.y+p.vy*dt,.4,10.2)}
+  for(let i=0;i<8;i++)for(let j=i+1;j<8;j++){const a=all[i],b=all[j],d=dist(a,b);if(d<.72&&d>1e-6){const u=unit(b,a),k=(.72-d)/2;a.x+=u.x*k;a.y+=u.y*k;b.x-=u.x*k;b.y-=u.y*k}}};
+// 每次进攻结束时 g.done 里多一条，界面拿去存录像
+const gameStep=(g,inp)=>{const dt=DT,none={x:0,y:0};g.t+=dt;const S=g.st;
+  if(g.ph==='live'){const w=g.w;w.dinp=g.side===1?inp:null;step(w,g.side===0?inp:brain(w));g.ball=w.ball;g.stam=g.side===0?w.stam:w.dst===undefined?1:w.dst;
+    if(!w.over)return;const mine=g.side===0,k=w.over.k;if(mine)S.ot+=w.m.ot;
+    if(k==='my'||k==='mate'){const u=w.shot.by.user;if(mine){if(u){S.fa++;if(w.over.made)S.fg++}else if(w.over.made&&w.shot.ast)S.ast++}else{S.ofa++;if(w.over.made)S.ofg++}
+      g.done.push({w,side:g.side});
+      if(w.over.made){g.sc[g.side]++;g.ph='made';g.t=0;g.msg=mine?(u?'你进了！':w.shot.by.id+' 进了！'):'对手进了'}else{g.ph='reb';g.t=0;g.msg='抢篮板！';g.luck=[...Array(8)].map(()=>Math.random()*.35)}}
+    else if(k==='clock'){g.done.push({w,side:g.side});if(mine&&w.ball.h===w.me)S.to++;dead(g,1-g.side,mine?'进攻超时，换对手发球':'对手超时，换我们发球')}
+    else{g.done.push({w,side:g.side});if(mine&&w.over.by)S.to++;if(w.over.who.user)S.stl++;const i=w.def.indexOf(w.over.who);g.side=1-g.side;g.msg=mine?'球被断了，回防':w.over.who.user?'你断下来了！先出三分线':'断球！先出三分线';poss(g,i,false)}
+    return}
+  if(g.ph==='made'){const w=g.w;w.shot.t+=dt;flight(w.shot,w.ball);g.ball=w.ball;for(const p of g.T[0].concat(g.T[1]))p.user?roam(p,inp,dt,g):vel(p,0,0,8,dt);settle(g,dt);
+    if(g.t>1.1){if(g.sc[g.side]>=WIN){g.ph='end';return}const s=g.o.keep===0?1-g.side:g.side;dead(g,s,s===0?'我们三分线外发球':'对手三分线外发球')}return}
+  if(g.ph==='reb'){const w=g.w,s=w.shot;s.t+=dt;flight(s,w.ball);g.ball=w.ball;const e=s.t-FLY-s.rat,L={x:H.x+s.dx*(RIM+s.L),y:H.y+s.dy*(RIM+s.L)},tg=e>.6?w.ball:L;
+    [0,1].forEach(t=>{const o=g.T[t].filter(p=>!p.user).sort((a,b)=>dist(a,L)-dist(b,L));o.forEach((p,i)=>{if(i<2)steer(p,tg.x,tg.y,4.5,11,dt);else if(t===g.side)steer(p,p.x,Math.max(p.y,6.5),2.5,8,dt);else steer(p,p.x+(7.5-p.x)*.2,p.y,2,8,dt)})});
+    const u=g.T[0][0];if(Math.hypot(inp.x,inp.y)>.1)roam(u,inp,dt,g);else steer(u,tg.x+(u.x<7.5?-1.2:1.2),tg.y+.4,2.6,8,dt);settle(g,dt);
+    const all=g.T[0].concat(g.T[1]);if(e>.5||e>2.2){const c=all.map((p,i)=>({i,d:dist(p,w.ball),v:dist(p,w.ball)+g.luck[i]-((i<4?0:1)===g.side?0:.15)})).filter(q=>q.d<(e<.6?.95:.8)||e>1.8).sort((a,b)=>a.v-b.v)[0];
+      if(c){const t=c.i<4?0:1,i=c.i%4,same=t===g.side;if(all[c.i].user)S.reb++;g.msg=t===0?(all[c.i].user?'你抢到篮板':'我们的篮板')+(same?'，继续进攻':'，先出三分线'):same?'对手抢到前场篮板':'对手抢到篮板，回防';g.side=t;g.star=undefined;poss(g,i,same)}}return}
+  if(g.ph==='set'){const T=g.T[g.side],D=g.T[1-g.side],free=SLOTS.slice(1),k=Math.min(1,g.t/SETT);T.forEach((p,i)=>{if(p.user){roam(p,inp,dt,g);return}
+      if(i===g.hi){steer(p,7.5,9,4.6,11,dt);return}let b=0;free.forEach((s,j)=>{if(Math.hypot(p.x-s[0],p.y-s[1])<Math.hypot(p.x-free[b][0],p.y-free[b][1]))b=j});const s=free.length>1?free.splice(b,1)[0]:free[0];steer(p,s[0],s[1],4.2,10,dt)});
+    D.forEach((p,i)=>{if(p.user&&Math.hypot(inp.x,inp.y)>.1){roam(p,inp,dt,g);return}const q=T[i],u=unit(q,H);steer(p,q.x+u.x*1.3,q.y+u.y*1.3,4.4,11,dt)});if(!inp.x&&!inp.y)g.stam=cl(g.stam+.25*dt,0,1);settle(g,dt);
+    const h=T[g.hi];g.ball={x:h.x+.35,y:h.y-.15,z:0};if(k>=1&&dist(h,{x:7.5,y:9})<.8)poss(g,g.hi,true)}};
+return{WIN,build,brain,gameNew,gameStep,chance,create,step,score,DT,H,CLOCK,TRY,FLY,dist,near,TYPE,clone,reseed,fresh,cands,trial};
+})();
+</script>
+<script>
+{
+const $=i=>document.getElementById(i),cv=$('cv'),cx=cv.getContext('2d'),ink='#14100e',Y='#ffd93b',H=Sim.H,OPEN=1.5;
+const TN={normal:'正常盯你',deny:'贴身抢传球路线',sag:'放你两步',watcher:'爱看球'};
+let mode='drill',G=null,GT=[],GS=null,w=null,st='idle',rec=[],snaps=[],ri=0,rOn=false,rSlow=false,paused=false,S=[],cd=1,acc=0,last=0,n=0,gen=0,mo=[],sel=-1,redo=null,heat=false;
+try{S=JSON.parse(localStorage.getItem('paowei-sim')||'[]')}catch(e){S=[]}
+const hot=window.claude&&window.claude.hot;
+if(hot&&hot.data&&Array.isArray(hot.data.S))S=hot.data.S;
+if(!Array.isArray(S)||S.length>=10||S.some(r=>!r||typeof r.total!=='number'))S=[];
+if(hot&&hot.snapshot)hot.snapshot(()=>({S}));
+const inp={x:0,y:0,sprint:false,d:false,s:false,w:false},key={},joy={x:0,y:0,on:false},ms={on:false,x:0,y:0};
+const D=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]),end=a=>a[a.length-1];
+const zone=p=>{const x=p[0],y=p[1],dx=x-7.5,r=Math.hypot(dx,y-H.y),s=dx<0?'左':'右';
+  if(r<2.4)return'篮下';if(r>6.75)return Math.abs(dx)<2.6?'弧顶':y<3.6?s+'侧底角三分线外':s+'侧三分线外';
+  if(y>=4.6&&Math.abs(dx)<1.3)return'罚球线';if(y>=4.4&&Math.abs(dx)<3.7)return s+'肘区';if(y<3.7&&Math.abs(dx)>2.4)return s+'短底角';return Math.abs(dx)<2.45?'禁区里':s+'侧 45 度'};
+const snap=()=>{const me=w.me,v=Math.hypot(me.vx,me.vy);return{t:w.t,p:w.off.concat(w.def).map(p=>[p.x,p.y]),b:[w.ball.x,w.ball.y,w.ball.z||0],wt:w.def.map(d=>d.watch==='ball'||d.help),gz:me.guard.watch==='ball',hint:w.hint,call:w.callT>0,st:w.stam,has:w.ball.h===me,nd:Sim.near(w,me),sm:w.m.sm,op:!!w.isOpen,sp:v>3.6,fx:w.shot&&w.over?{m:w.shot.made,e:w.shot.t-Sim.FLY,r:w.shot.rat,x:w.shot.dx,y:w.shot.dy}:null}};
+let W=0,K=1;
+const size=()=>{const d=Math.min(window.devicePixelRatio||1,2);W=cv.parentNode.clientWidth;cv.style.height=Math.round(W*11/15.6)+'px';cv.width=Math.round(W*d);cv.height=Math.round(W*11/15.6*d);K=cv.width/15.6;paint();if(st==='rep')chart()};
+const circ=(x,y,r,f,s,l)=>{cx.beginPath();cx.arc(x,y,r,0,7);if(f){cx.fillStyle=f;cx.fill()}if(s){cx.strokeStyle=s;cx.lineWidth=l||.05;cx.stroke()}};
+// 文字按像素画，避免部分手机不认小于 1 的字号
+const txt=(t,x,y,s,c,halo)=>{cx.save();cx.setTransform(1,0,0,1,0,0);cx.font='700 '+Math.round(s*K)+'px "Noto Sans SC","PingFang SC",sans-serif';cx.textAlign='center';cx.textBaseline='middle';const X=(x+.3)*K,Z=(y+.3+s*.05)*K;if(halo){cx.lineWidth=.16*K;cx.lineJoin='round';cx.strokeStyle='#0b2a5c';cx.strokeText(t,X,Z)}cx.fillStyle=c;cx.fillText(t,X,Z);cx.restore()};
+const poly=(q,c,l,dash)=>{cx.strokeStyle=c;cx.lineWidth=l;cx.lineJoin=cx.lineCap='round';cx.setLineDash(dash||[]);cx.beginPath();q.forEach((a,i)=>i?cx.lineTo(a[0],a[1]):cx.moveTo(a[0],a[1]));cx.stroke();cx.setLineDash([])};
+const court=()=>{cx.setTransform(K,0,0,K,.3*K,.3*K);cx.fillStyle='#1d5bb8';cx.fillRect(-1,-1,18,14);cx.fillStyle='#174a98';cx.fillRect(5.05,0,4.9,5.8);cx.strokeStyle='#ffffffbf';cx.lineWidth=.06;
+  cx.strokeRect(0,0,15,13);cx.strokeRect(5.05,0,4.9,5.8);cx.beginPath();cx.moveTo(.9,0);cx.lineTo(.9,2.99);const a=Math.atan2(2.99-1.575,6.6);cx.arc(7.5,1.575,6.75,Math.PI-a,a,true);cx.lineTo(14.1,0);cx.stroke();circ(7.5,5.8,1.8,null,'#ffffffbf',.06);
+  cx.beginPath();cx.arc(7.5,1.575,1.25,Math.PI,0,true);cx.stroke();cx.strokeStyle='#fff';cx.lineWidth=.1;cx.beginPath();cx.moveTo(6.6,1.2);cx.lineTo(8.4,1.2);cx.stroke();circ(7.5,1.575,.24,null,'#ff7a45',.09)};
+const draw=(f,o)=>{
+  court();if(!f)return;const me=f.p[0],b=f.b,L=['你','A','B','C'];
+  if(o.trail)poly(o.trail.map(q=>q.p[0]),Y,.13);
+  if(o.tips&&f.hint){circ(f.hint.x,f.hint.y,.7,'#ffd93b2e');cx.setLineDash([.25,.18]);circ(f.hint.x,f.hint.y,.7,null,Y,.08);cx.setLineDash([])}
+  if(f.wt)for(let i=0;i<4;i++){const d=f.p[4+i],own=i===0,t=f.wt[i]?b:f.p[i],a=Math.atan2(t[1]-d[1],t[0]-d[0]);cx.beginPath();cx.moveTo(d[0],d[1]);cx.arc(d[0],d[1],own?1.9:1.05,a-.42,a+.42);cx.fillStyle=own?(f.wt[0]?'#ffffff59':'#ff6a4a8c'):'#ffffff24';cx.fill()}
+  let g=null;
+  if(o.gap&&!f.has){for(let i=4;i<8;i++)if(!g||D(f.p[i],me)<D(g,me))g=f.p[i];poly([me,g],f.op?Y:'#fff',.07)}
+  if(o.best){poly(o.best.path,'#0b2a5c',.26);poly(o.best.path,'#fff',.13,[.28,.24]);const e=end(o.best.path);circ(e[0],e[1],.55,'#ffffff40','#fff',.1)}
+  for(let i=7;i>3;i--){const p=f.p[i];circ(p[0],p[1],.44,ink,i===4?'#ff8a6b':'#ffffff80',i===4?.09:.05);txt(f.g?String(i-3):i===4?'盯':'防',p[0],p[1],f.g?.56:.5,'#fff')}
+  for(let i=3;i>=0;i--){const p=f.p[i];circ(p[0],p[1],.46,i?'#fff':Y,ink,.05);txt(L[i],p[0],p[1],.54,ink)}
+  if(!o.gap){cx.beginPath();cx.arc(me[0],me[1],.6,-Math.PI/2,-Math.PI/2+Math.PI*2*f.st);cx.strokeStyle=f.st<.25?'#ff8a6b':'#ffffffd9';cx.lineWidth=.08;cx.stroke()}
+  if(f.call)txt('给我！',me[0],me[1]-(g&&g[1]>me[1]+.4?1.5:.95),.55,Y,1);
+  if(f.fx)shotFx(f,b);if(!f.fx||!f.fx.m)circ(b[0],b[1],.22*(1+b[2]),'#f0702d',ink,.05);
+  if(g){txt(D(g,me).toFixed(1)+' 米',Math.max(.8,Math.min(14.2,me[0])),me[1]+(g[1]>me[1]+.4?-.85:.9),.56,'#fff',1)}
+  if(o.best){const e=end(o.best.path);txt('更好的跑法',Math.max(1.6,Math.min(13.4,e[0])),e[1]>1.5?e[1]-.95:e[1]+.95,.54,'#fff',1)}
+  if(o.big)txt(o.big,7.5,o.by||7.6,o.bs||1.1,'#fff',1);
+};
+// 进球：网一抖，光圈散开。没进：篮筐晃，磕框的地方溅出短线
+const calm=window.matchMedia&&matchMedia('(prefers-reduced-motion:reduce)').matches;
+const shotFx=(f,b)=>{const x=f.fx,e=x.e,al=v=>Math.max(0,Math.min(1,v));cx.save();
+  if(x.m){
+    cx.globalAlpha=al(1-e/.9);cx.fillStyle=Y;cx.beginPath();cx.arc(H.x,H.y,.3+e*1.5,0,7);cx.globalAlpha*=.35;cx.fill();
+    [0,.16].forEach(d=>{const q=e-d;if(q>0&&q<.8){cx.globalAlpha=1-q/.8;circ(H.x,H.y,.3+q*2.4,null,Y,.12)}});
+    cx.globalAlpha=al((.75-e)/.3);circ(b[0],b[1],Math.max(.08,.22*(1+b[2])),'#f0702d',ink,.04);cx.globalAlpha=1;
+    const wob=calm?0:Math.sin(e*26)*.09*al(1-e/.8);cx.strokeStyle='#fff';cx.lineWidth=.05;for(let i=0;i<8;i++){const a=i*Math.PI/4;cx.beginPath();cx.moveTo(H.x+Math.cos(a)*.3,H.y+Math.sin(a)*.3);cx.lineTo(H.x+Math.cos(a+.3)*(.14+wob),H.y+Math.sin(a+.3)*(.14+wob));cx.stroke()}
+    circ(H.x,H.y,.3,null,'#ff7a45',.12);
+  }else{
+    const amp=calm?0:.1*al(1-e/.55),sx=Math.sin(e*55)*amp;cx.fillStyle='#174a98';cx.fillRect(H.x-.42,H.y-.32,.84,.75);circ(H.x+sx*x.x,H.y+sx*x.y,.26,null,'#ff7a45',.11);
+    [[0,x.r?-1:1],[x.r,1]].forEach(h=>{const q=e-h[0];if(q>=0&&q<.28&&(h[0]||!x.r||h[1]<0)){const px=H.x+x.x*.24*h[1],py=H.y+x.y*.24*h[1],r=.2+q*1.6;cx.globalAlpha=1-q/.28;for(let i=0;i<6;i++){const a=i*Math.PI/3+.4;poly([[px+Math.cos(a)*r,py+Math.sin(a)*r],[px+Math.cos(a)*(r+.24),py+Math.sin(a)*(r+.24)]],'#fff',.08)}cx.globalAlpha=1}});
+  }
+  cx.restore();
+  const pop=calm?1:Math.min(1,.55+e*3.2);if(x.m)txt('进了！',7.5,3.75,1.25*pop,Y,1);else if(e>x.r)txt('没进',7.5,3.75,1.05*Math.min(1,.55+(e-x.r)*3.2),'#fff',1)};
+const drawHeat=()=>{court();const h={},c=[];let m=1;S.forEach(r=>{(r.heat||[]).forEach(q=>{h[q]=(h[q]||0)+1;m=Math.max(m,h[q])});(r.cat||[]).forEach(q=>c.push(q))});
+  for(const k in h){const x=k%15,y=Math.floor(k/15);cx.fillStyle='rgba(255,217,59,'+(.12+.68*Math.sqrt(h[k]/m)).toFixed(2)+')';cx.fillRect(x+.04,y+.04,.92,.92)}
+  c.forEach(q=>circ(q[0],q[1],.26,'#f0702d','#fff',.08))};
+const paint=()=>{
+  if(st==='sum')return drawShots();
+  if(G)return draw(gsnap(),{tips:$('tips').value==='1',big:G.ph==='set'?G.msg:G.ph==='live'&&G.w.t<.9&&G.msg?G.msg:'',by:G.ph==='set'?5:9.9,bs:.8});
+  if(st==='rep'&&heat)return drawHeat();
+  if(st==='rep'&&rec.length){const i=Math.max(0,Math.min(rec.length-1,Math.floor(ri))),m=mo[sel],on=m&&m.best&&!rOn&&Math.abs(rec[i].t-m.t0)<.08;draw(rec[i],{trail:rec.slice(0,i+1),gap:1,best:on?m.best:null})}
+  else draw(rec.length?end(rec):w?snap():null,{tips:$('tips').value==='1',big:st==='count'?(redo?'重打，准备':'准备'):''})};
+// 一节十回合。TAPE 存每回合的录像（只在这次打开期间），HI 存以前每一节的平均分
+let TAPE=[],HI=[],cur=-1;try{HI=JSON.parse(localStorage.getItem('paowei-hist')||'[]')}catch(e){}if(!Array.isArray(HI))HI=[];HI=HI.filter(v=>typeof v==='number');
+const strip=()=>{if(mode==='game')return gstrip();const L=S.length,play=st!=='rep';let h='';for(let i=0;i<10;i++){const r=S[i],on=TAPE[i]&&!play;h+=(on?'<button data-r="'+i+'"':'<span')+' class="'+(st==='rep'&&i===cur?'cur':play&&i===L&&!redo&&st!=='idle'?'now':'')+'" style="--h:'+(r?r.total:0)+'%"'+(r?' aria-label="第 '+(i+1)+' 回合，'+r.total+' 分"':'')+'><em>'+(r?r.total:'')+'</em>'+(on?'</button>':'</span>')}
+  $('strip').innerHTML=h;$('sesn').textContent=L>=10?'本节 10 回合打完':'本节已打 '+L+' / 10 回合';
+  $('sesl').textContent=L?'平均 '+Math.round(S.reduce((q,r)=>q+r.total,0)/L)+(L<10&&HI.length?'，上一节 '+HI[HI.length-1]:''):HI.length?'上一节平均 '+HI[HI.length-1]:'';
+  $('sesp').textContent=L>=10?'点“再来一节”会清空这排格子，从头开始。这一节的平均分会留着，方便和下一节比。':L&&TAPE.some(q=>q)?'每格是一回合的跑位分，点一下看那回合的录像。打满 10 格出一份本节报告。':'每打一回合填一格跑位分。打满 10 格出一份本节报告，找出你反复犯的毛病。'};
+const clear=()=>{for(const k in key)key[k]=false;joy.on=ms.on=false;joy.x=joy.y=0;inp.d=inp.s=inp.w=false;knob()};
+const begin=from=>{
+  if(!from&&mode==='game')return gbegin();
+  gen++;G=null;redo=from||null;if(!from&&S.length>=10){S=[];TAPE=[]}cur=-1;
+  if(from){w=Sim.reseed(Sim.clone(from.s),Math.random);w.m=Sim.fresh();w.ev=[];w.log=[];w.win=null}else w=Sim.create($('type').value,Math.random,+$('help').value);
+  rec=[];snaps=[];n=0;st='count';cd=1;acc=0;paused=false;heat=false;sel=-1;mo=[];clear();
+  document.body.classList.remove('rep');document.body.classList.add('play');$('cover').hidden=true;$('film').hidden=true;$('rep').hidden=true;$('data').hidden=true;$('how').hidden=false;strip();
+  $('clk').textContent=Math.ceil(w.cl-w.t);$('ht').textContent=from?'同一个局面，换个跑法':!S.length&&$('pad').offsetParent?'左手轻推慢跑，推到底冲刺':'第 '+(S.length+1)+' 回合，看清盯你的人站在哪';
+  if(document.activeElement&&document.activeElement.blur)document.activeElement.blur();size();
+  const r=$('hint').getBoundingClientRect(),q=cv.getBoundingClientRect();if(r.top<0||q.bottom>window.innerHeight)$('hint').scrollIntoView()};
+// ---------- 复盘 ----------
+const TITLE=o=>({my:o.made?'你投进了':'你出手了，没进',mate:o.made?(o.ast?'你助攻，队友投进':'队友投进了'):'队友出手，没进',steal:'球被断了',clock:'时间到'})[o.k];
+const shotLine=s=>s&&s.by.user?'<p class="shot">出手离筐 '+s.r.toFixed(1)+' 米，离防守 '+s.d.toFixed(1)+' 米。这种球模拟命中率 '+Math.round(s.q*100)+'%。</p>':'';
+const RES=o=>{const m=o.made,t=TITLE(o);if(o.k!=='my'&&o.k!=='mate')return'<h2>'+t+'</h2>';return'<h2 class="res '+(m?'in':'out')+'"><svg viewBox="0 0 44 44" fill="none" stroke-linecap="round" aria-hidden="true">'+(m?'<circle cx="22" cy="14" r="9" fill="#f0702d" stroke="#1d1512" stroke-width="2"/><path d="M10 18l4 20M34 18l-4 20M18 24l2 14M26 24l-2 14M14 38h16" stroke="#1d1512" stroke-width="2"/><path d="M7 18h30" stroke="#a83a24" stroke-width="4"/>':'<path d="M4 26h22" stroke="#ff8a6b" stroke-width="4"/><path d="M7 26l3 15M23 26l-3 15M10 41h10" stroke="#fff" stroke-width="2"/><path d="M22 21Q25 8 31 9" stroke="#fff" stroke-width="2" stroke-dasharray="3 4"/><circle cx="36" cy="14" r="7" fill="#f0702d" stroke="#fff" stroke-width="2"/>')+'</svg>'+t+'</h2>'};
+const NAME={open:'跑出空位',time:'抓住时机',still:'不站桩',space:'站位间距'};
+const TIP={open:'多用变速：慢慢把他带过去，再冲两步。冲之前先存好体力。',time:'眼睛多看盯你的人。他一转头看球，马上动。',still:'没球时站着不超过两秒，换个位置也行。',space:'和持球人保持三米以上，多待在三分线里面。'};
+const ISS={miss:'他看球时没启动',late:'启动慢了',badrun:'跑了但没拉开',stand:'原地站桩',crowd:'和队友挤在一起',nodrive:'队友突破时没换位',passstand:'传完球站住',contest:'被干扰时出手',steal:'接球前没迎球',badpass:'传球被断',clock:'整回合没机会',hold:'接球后拿太久'};
+const WHY={miss:'他转头的那一下，对你的反应会慢半拍。看见他的脸离开你，就是启动信号。',late:'窗口通常只有一秒左右。脚下保持小碎步，看到信号不用再起步。',badrun:'朝他站的方向跑，速度再快也甩不开。先带他往反方向走半步，再冲。',stand:'你一停，他就能同时看住你和球。没机会也要慢走，让他一直做选择。',crowd:'两个人站一起，一个防守就能管两个。和持球人至少隔三米。',nodrive:'队友一突破，防守都得往里看，这是全场最容易空的一秒。',passstand:'传完球的瞬间，防守会习惯性放松，这时切最容易甩开他。'};
+const PLAIN={hold:['接到球后拿了三秒以上，防守已经回来了。','接球前就想好：空了马上投，没空就传，传完再跑。'],contest:['出手那一刻离防守只有 {d} 米。','接球前先把他带开，或者接到后马上传，传完再跑一次。'],steal:['球传到你手里之前被断了。','要球时朝球迎一步，别站着等球飞过来。'],badpass:['你传球的路线上有防守人。','先看路线，再传给离防守远的那个队友。'],clock:['18 秒里没有形成出手。','最后 6 秒别再等，直接去给持球人做掩护，或者插到罚球线要球。']};
+const metrics=()=>{const m=w.m,c=w.ev.filter(e=>e.c==='catch');return{rt:m.rt.length?m.rt.reduce((a,b)=>a+b,0)/m.rt.length:null,gap:rec.reduce((a,f)=>Math.max(a,f.sm),0),ot:m.ot,cs:c.length?end(c).d:null,spr:m.spr,run:m.run}};
+const FM={rt:['看到信号后启动',v=>v.toFixed(2)+' 秒'],gap:['能接球时最多拉开',v=>v.toFixed(1)+' 米'],ot:['处在空位的时间',v=>v.toFixed(1)+' 秒'],cs:['接球时离防守',v=>v.toFixed(1)+' 米'],spr:['冲刺次数',v=>Math.round(v*10)/10+' 次'],run:['跑动距离',v=>Math.round(v)+' 米']};
+const nums=(m,avg)=>'<div class="num">'+Object.keys(FM).map(k=>'<div><b>'+(m[k]===null||m[k]===undefined?'无':FM[k][1](m[k]))+'</b>'+FM[k][0]+(avg&&avg[k]!==null?'<br>本节平均 '+FM[k][1](avg[k]):'')+'</div>').join('')+'</div>';
+const mean=k=>{const v=S.map(r=>r[k]).filter(v=>typeof v==='number');return v.length?v.reduce((a,b)=>a+b,0)/v.length:null};
+const bars=r=>'<div class="bars">'+Object.keys(NAME).map(k=>{const v=r[k]===null||r[k]===undefined?null:Math.round(r[k]);return'<span>'+NAME[k]+'</span><i style="--w:'+(v||0)+'%"></i><span>'+(v===null?'无':v)+'</span>'}).join('')+'</div>';
+const worst=r=>Object.keys(NAME).filter(k=>typeof r[k]==='number').sort((a,b)=>r[a]-r[b])[0];
+const at=t=>{let i=0;while(i<rec.length-1&&rec[i].t<t)i++;return i};
+const snapAt=t=>{let s=snaps[0];for(const q of snaps)if(q.t<=t+.01)s=q;return s};
+const snapNear=t=>{for(const q of snaps)if(q.t>=t-.02)return q;return end(snaps)};
+// 某一刻之后的实际结果，口径与试跑相同
+const actual=t=>{let v=0;for(const f of rec)if(f.t>=t&&f.t<=t+Sim.TRY)v=Math.max(v,f.sm);for(const e of w.ev)if(e.c==='catch'&&e.t>=t&&e.t<=t+Sim.TRY)v=Math.max(v,e.d);return Math.min(3,v)};
+const scene=s=>{const a=s.act,h=s.ball.h,g=s.me.guard,q=Sim.dist(s.me,g).toFixed(1);let x=a.k==='drive'?a.h.id+(a.toMe?' 正往你这边突破':' 正往另一侧突破'):a.k==='screen'&&s.pick?s.pick.o.id+' 过来给你做掩护':a.k==='pnr'&&s.pick?s.pick.o.id+' 给 '+h.id+' 做挡拆':h?h.id+' 在'+zone([h.x,h.y])+'持球':'球在传递中';return x+'。盯你的人'+(g.watch==='ball'?'在看球':'在看你')+'，离你 '+q+' 米。'};
+const did=(e,s,v)=>{const z=zone([s.me.x,s.me.y]),t=v<.4?' 之后两秒多，一次能接球的空位都没出现。':' 之后两秒多，能接球的时候最多拉开 '+v.toFixed(1)+' 米。';
+  if(e.c==='miss')return'他转头 '+e.dur.toFixed(1)+' 秒，你在'+z+'没有启动。'+t;if(e.c==='late')return'他转头后，你 '+e.rt.toFixed(1)+' 秒才冲，窗口已经过了大半。'+t;
+  if(e.c==='badrun')return'你跑动了，但一直在他能跟上的方向。'+t;if(e.c==='stand')return'你在'+z+'原地站了两秒以上。'+t;if(e.c==='crowd')return'你在'+z+'，和队友离得太近。'+t;
+  if(e.c==='nodrive')return'你留在'+z+'没有换位置。'+t;return'传完球，你在'+z+'停住了。'+t};
+const move=(b,s)=>{const e=[b.q.x,b.q.y],z=zone(e),me=s.me,a=s.act;let nm=z==='篮下'||z==='禁区里'?'后门切':a.k==='screen'?'借掩护到'+z:a.k==='drive'&&a.toMe&&/底角/.test(z)?'沿底线滑到'+z:a.k==='drive'&&!a.toMe?'跟到他身后的'+z:me.y<3.8&&b.q.y>4.4?'闪切到'+z:'冲到'+z;return(b.q.bait?'先往反方向走半步，再':'')+nm};
+const NOSIM=/contest|steal|badpass|clock|hold/;
+const analyse=done=>{const my=++gen,raw=w.ev.filter(e=>!e.good).sort((a,b)=>a.t-b.t),L=[];
+  const rank={miss:3,late:3,badrun:2,nodrive:4,stand:1,crowd:1,passstand:3};
+  raw.forEach(e=>{const p=end(L);if(p&&!NOSIM.test(p.c)&&!NOSIM.test(e.c)&&e.t-p.t<1.4){if(rank[e.c]>rank[p.c])L[L.length-1]=e}else L.push(e)});
+  const out=[],q=L.slice(0,7);
+  const nextOne=()=>{if(my!==gen)return;const e=q.shift();
+    if(!e){out.sort((a,b)=>b.lost-a.lost);return done(out.slice(0,3).sort((a,b)=>a.t0-b.t0))}
+    if(NOSIM.test(e.c)){const p=PLAIN[e.c];out.push({e,t0:e.t,s:snapAt(Math.max(0,e.t-2.2)),did:p[0].replace('{d}',e.d?e.d.toFixed(1):''),fix:p[1],lost:{steal:1.1,badpass:1,contest:.7,clock:.6,hold:1.2}[e.c]});return setTimeout(nextOne,0)}
+    const s=snapNear(e.t),v=actual(s.t),cs=Sim.cands(s);let b=null;
+    const one=()=>{if(my!==gen)return;const c=cs.shift();
+      if(c){let sum=0;for(let k=0;k<3;k++)sum+=Math.min(3,Sim.trial(s,c,Math.random).v)/3;if(!b||sum>b.v)b={v:sum,q:c};return setTimeout(one,0)}
+      if(b){let sum=0,got=0,mid=null;const rs=[];for(let k=0;k<8;k++){const r=Sim.trial(s,b.q,Math.random);r.v=Math.min(3,r.v);sum+=r.v/8;got+=r.got?1:0;rs.push(r)}rs.sort((x,y)=>x.v-y.v);mid=rs[4];b.v=sum;b.got=got;b.path=mid.path;
+        const lost=b.v-v;if(lost>.35)out.push({e,t0:s.t,s,best:b,lost,sit:scene(s),did:did(e,s,v),fix:move(b,s)+'。试跑 8 次，平均拉开 '+b.v.toFixed(1)+' 米'+(got?'，其中 '+got+' 次接到球':'')+'。',why:WHY[e.c]})}
+      setTimeout(nextOne,0)};one()};
+  nextOne()};
+const GOOD={win:'抓住他看球的时机',drive:'突破时换了位置',screen:'给队友做了掩护',passmove:'传完马上跑动',shot:'有空位出手',assist:'传出了好球'};
+const moments=()=>{
+  const box=$('mo');if(!box)return;
+  box.innerHTML=mo.length?mo.map((m,i)=>'<li class="'+(i===sel?'on':'')+'"><button data-i="'+i+'" aria-expanded="'+(i===sel)+'"><b>'+m.t0.toFixed(1)+' 秒</b> '+ISS[m.e.c]+'</button>'+(i===sel?'<dl>'+(m.sit?'<dt>场上</dt><dd>'+m.sit+'</dd>':'')+'<dt>你</dt><dd>'+m.did+'</dd><dt>更好</dt><dd>'+m.fix+'</dd>'+(m.why?'<dt>道理</dt><dd>'+m.why+'</dd>':'')+'<button class="line again" data-r="'+i+'">从这里重打</button></dl>':'')+'</li>').join(''):'<li><button>这回合没找到明显更好的跑法，跑得不错。</button></li>'};
+const seek=t=>{ri=at(t);rOn=false;heat=false;ctl();mark();paint()};
+const ctl=()=>{$('rplay').textContent=rOn?'暂停':ri>=rec.length-1?'重播':'播放';$('rslow').setAttribute('aria-pressed',rSlow);$('rheat').setAttribute('aria-pressed',heat)};
+const show=(i,scroll)=>{sel=i;moments();if(mo[i])seek(mo[i].t0);chart();if(scroll){const c=cv.getBoundingClientRect();if(c.top<0)$('hint').scrollIntoView()}};
+// ---------- 时间轴 ----------
+let X=t=>t,t0=0,t1=1;
+const chart=()=>{const s=$('tl');if(st!=='rep'||!rec.length)return;const wd=s.clientWidth||600,L=62,R=12,top=26,bot=98,Yv=v=>bot-Math.min(v,3.5)/3.5*(bot-top);
+  t0=rec[0].t;t1=Math.max(t0+.5,end(rec).t);X=t=>L+(t-t0)/(t1-t0)*(wd-L-R);
+  s.setAttribute('viewBox','0 0 '+wd+' 158');
+  const runs=k=>{const o=[];let a=null;rec.forEach((f,i)=>{if(f[k]&&a===null)a=f.t;if((!f[k]||i===rec.length-1)&&a!==null){if(f.t-a>.08)o.push([a,f.t]);a=null}});return o};
+  let h=runs('op').map(r=>'<rect x="'+X(r[0])+'" y="'+top+'" width="'+Math.max(2,X(r[1])-X(r[0]))+'" height="'+(bot-top)+'" fill="#ffd93b" fill-opacity=".34"/>').join('');
+  [0,1,2,3].forEach(v=>{h+='<path d="M'+L+' '+Yv(v)+'H'+(wd-R)+'" stroke="#fff" stroke-opacity=".18"/>'+(v===1||v===2?'':'<text x="'+(L-8)+'" y="'+(Yv(v)+4)+'" text-anchor="end">'+v+' 米</text>')});
+  h+='<path d="M'+L+' '+Yv(OPEN)+'H'+(wd-R)+'" stroke="#fff" stroke-width="1.5" stroke-dasharray="6 4"/><text x="'+(L-8)+'" y="'+(Yv(OPEN)+4)+'" text-anchor="end">有空 1.5</text>';
+  let lastX=1e9;w.log.slice().reverse().forEach(e=>{const x=X(e.t),name=e.k==='drive'?e.a+' 突破':e.k==='clear'?'出线':e.k==='screen'?(e.kind==='pnr'?e.a+e.b+' 挡拆':e.kind==='my'?e.a+' 给你挡拆':e.a+' 掩护你'):e.k==='shot'?((e.a==='me'?'你':e.a)+(e.made?' 投进':' 没进')):e.b==='me'?'传你':e.a==='me'?'你传':'传 '+e.b;h+='<path d="M'+x+' '+top+'V'+(top-5)+'" stroke="#fff" stroke-opacity=".6"/>';if(lastX-x>66&&x<wd-32){h+='<text x="'+x+'" y="15" text-anchor="middle">'+name+'</text>';lastX=x}});
+  h+='<path d="M'+rec.filter((f,i)=>i%2===0).map(f=>X(f.t).toFixed(1)+' '+Yv(f.nd).toFixed(1)).join('L')+'" fill="none" stroke="#ffd93b" stroke-width="2" stroke-linejoin="round"/>';
+  [['gz','他看球','#fff',112],['sp','你冲刺','#ffd93b',132]].forEach(r=>{h+='<text x="'+(L-8)+'" y="'+(r[3]+9)+'" text-anchor="end">'+r[1]+'</text><rect x="'+L+'" y="'+r[3]+'" width="'+(wd-L-R)+'" height="10" rx="3" fill="#fff" fill-opacity=".1"/>'+runs(r[0]).map(q=>'<rect x="'+X(q[0])+'" y="'+r[3]+'" width="'+Math.max(3,X(q[1])-X(q[0]))+'" height="10" rx="3" fill="'+r[2]+'"/>').join('')});
+  mo.forEach((m,i)=>{const x=X(m.t0),y=Yv(rec[at(m.t0)].nd);h+='<circle cx="'+x+'" cy="'+y+'" r="'+(i===sel?9:7)+'" fill="'+(i===sel?'#fff':'#ff8a6b')+'" stroke="#123d7d" stroke-width="2"/>'});
+  s.innerHTML=h+'<path id="ph" stroke="#fff" stroke-width="2"/>';mark()};
+const mark=()=>{const p=$('ph'),f=rec[Math.max(0,Math.min(rec.length-1,Math.floor(ri)))];if(!f)return;if(p)p.setAttribute('d','M'+X(f.t)+' 20V148');
+  const s=$('tl');s.setAttribute('aria-valuemin',0);s.setAttribute('aria-valuemax',t1.toFixed(1));s.setAttribute('aria-valuenow',f.t.toFixed(1));
+  if(heat){$('clk').textContent='热区';$('ht').textContent='黄色越深，你待得越久。橙点是你接球的位置。';return}
+  $('clk').textContent=f.t.toFixed(1);$('ht').textContent=f.has?'你有球':'离防守 '+f.nd.toFixed(1)+' 米'+(f.op?'，有空':'')+'。他'+(f.gz?'在看球':'在看你')+(f.sp?'，你在冲刺':'')};
+let drag=false;const sc=e=>{const r=$('tl').getBoundingClientRect(),x=e.clientX-r.left;const t=t0+(x-X(t0))/(X(t1)-X(t0))*(t1-t0);let m=-1;mo.forEach((q,i)=>{if(Math.abs(X(q.t0)-x)<12)m=i});if(!drag&&m>=0){show(m);return}seek(Math.max(t0,Math.min(t1,t)))};
+$('tl').onpointerdown=e=>{sc(e);drag=true;try{$('tl').setPointerCapture(e.pointerId)}catch(_){}};$('tl').onpointermove=e=>{if(drag)sc(e)};$('tl').onpointerup=$('tl').onpointercancel=()=>{drag=false};
+$('tl').onkeydown=e=>{const d=e.key==='ArrowRight'?6:e.key==='ArrowLeft'?-6:0;if(d){e.preventDefault();e.stopPropagation();rOn=false;heat=false;ri=Math.max(0,Math.min(rec.length-1,ri+d));ctl();mark();paint()}};
+$('rplay').onclick=()=>{heat=false;rOn=!rOn;if(rOn&&ri>=rec.length-1)ri=0;ctl();mark();paint()};
+$('rslow').onclick=()=>{rSlow=!rSlow;ctl()};$('rheat').onclick=()=>{heat=!heat;rOn=false;ctl();mark();paint()};
+// ---------- 报告 ----------
+const issues=()=>{const c={};S.forEach(r=>(r.iss||[]).forEach(k=>{c[k]=(c[k]||0)+1}));return Object.keys(c).sort((a,b)=>c[b]-c[a]).map(k=>[k,c[k]])};
+const DRILL={miss:'空手练“看头启动”：朋友盯你，他一转头你就冲两步，10 次一组。',late:'原地小碎步，听拍手就冲两步，10 次一组。',badrun:'只练变向：慢走三步，反方向冲两步，左右各 10 次。',stand:'下次上场给自己定规矩：数到二就换位置。',crowd:'下次上场每次接应前，先看自己离持球人有没有三米。',nodrive:'只记一句话：队友一突破，我就换位置。',passstand:'练传切：传完马上切篮下，再从另一边拉出来，10 次。',contest:'练接球前的 V 切，接到球先看防守再决定投不投。',steal:'练迎球：每次接球都朝球走一步。',badpass:'传球前先做一个假动作，看清路线再传。',clock:'没机会时主动去给持球人做掩护。',hold:'练接球就做决定：接到球一秒内投、传、运，选一个。'};
+const report=()=>{const iv=issues(),t=Math.round(mean('total')),f=S.slice(0,5),l=S.slice(5),a=q=>Math.round(q.reduce((s,r)=>s+r.total,0)/q.length),top=iv[0];
+  return{t,iv,first:a(f),lastA:a(l),top}};
+const shots=()=>{const v=S.filter(r=>r.sh!==undefined);return v.length?v.length+' 投 '+v.filter(r=>r.sh).length+' 中':''};
+const plain=()=>{const r=report(),v=k=>{const m=mean(k);return m===null?'无':FM[k][1](m)};return['四对四跑位模拟，本节报告','平均跑位分 '+r.t+'，前 5 回合 '+r.first+'，后 5 回合 '+r.lastA,Object.keys(NAME).map(k=>NAME[k]+' '+(mean(k)===null?'无':Math.round(mean(k)))).join('，'),Object.keys(FM).map(k=>FM[k][0]+' '+v(k)).join('，'),'投篮 '+(shots()||'没有出手'),'常见问题：'+(r.iv.length?r.iv.map(q=>ISS[q[0]]+' '+q[1]+' 次').join('，'):'无'),'每回合得分：'+S.map(q=>q.total).join('、'),'设置：防守 '+$('type').selectedOptions[0].text+'，速度 '+$('speed').selectedOptions[0].text+'，提示 '+$('tips').selectedOptions[0].text].join('\n')};
+const render=(r,m,isRedo,full)=>{ // 把当前录像（w、rec、mo）画成复盘页
+  st='rep';ri=0;rOn=true;sel=-1;heat=false;document.body.classList.remove('play');document.body.classList.add('rep');
+  $('film').hidden=false;$('how').hidden=true;$('rep').hidden=false;
+  strip();$('rheat').hidden=mode==='game'||S.length<2;
+  const btn=(id,t,c)=>'<button class="'+(c||'go')+'" id="'+id+'">'+t+'</button>';let h='';
+  if(isRedo){const now=actual(rec[0].t);h='<h2>'+(now>isRedo.v+.3?'这次好多了':now<isRedo.v-.3?'还不如上次，再试':'和上次差不多')+'</h2><p class="sc"><b>'+now.toFixed(1)+' 米</b><span>这次能接球时最多拉开。上次 '+isRedo.v.toFixed(1)+' 米'+(isRedo.b?'，试跑平均 '+isRedo.b.toFixed(1)+' 米':'')+'。重打不计入本节成绩。</span></p><div class="ctl">'+btn('more','再打一次这个局面')+btn('again',mode==='game'?'回本局总结':S.length>=10?'再来一节':'下一回合','line')+'</div>'}
+  else{const k=worst(r);h=RES(w.over)+'<p class="sc"><b>'+r.total+'</b><span>跑位分<br>盯你的人：'+TN[w.type]+'</span>'+btn('again',mode==='game'?'回本局总结':S.length>=10?'再来一节':'下一回合')+'</p>'+shotLine(w.shot)+(full?'<div id="sum"></div>':'')}
+  $('data').hidden=false;$('data').innerHTML=(isRedo?'':bars(r))+nums(m,mode!=='game'&&!isRedo&&S.length>2?{rt:mean('rt'),gap:mean('gap'),ot:mean('ot'),cs:mean('cs'),spr:null,run:null}:null);
+  h+='<h3 style="margin-top:16px">关键时刻</h3><ul id="mo"><li><button>正在回到每个关键时刻，试跑别的路线…</button></li></ul><p class="good" id="gd"></p>';
+  $('rep').innerHTML=h;
+  $('again').onclick=()=>mode==='game'?gsum():begin();if($('more'))$('more').onclick=()=>begin(isRedo);
+  $('mo').onclick=e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.r!==undefined){const q=mo[+b.dataset.r];return begin({s:q.from,v:actual(q.t0),b:q.best?q.best.v:0})}if(b.dataset.i!==undefined)show(+b.dataset.i,1)};
+  const seenG={},g=w.ev.filter(e=>e.good&&GOOD[e.c]&&!seenG[e.c]&&(seenG[e.c]=1));$('gd').innerHTML=g.length?'做得好：'+g.map(e=>'<button data-t="'+e.t+'">'+GOOD[e.c]+'</button>').join(''):'';
+  $('gd').onclick=e=>{const b=e.target.closest('button');if(b){sel=-1;moments();seek(+b.dataset.t);chart()}};
+  size();ctl();chart();
+  const c=cv.getBoundingClientRect();if(c.top<0||c.top>window.innerHeight*.6)$('hint').scrollIntoView()};
+const study=(i,isRedo,full)=>analyse(L=>{L.forEach(q=>{q.from=q.best?snapAt(Math.max(rec[0].t,q.t0-.5)):q.s});mo=L;moments();chart();
+  if(!isRedo&&mode==='game'&&GT[i]){GT[i].mo=L;GT[i].snaps=[]}else if(!isRedo&&S[i]){S[i].iss=L.map(q=>q.e.c);save();if(TAPE[i]){TAPE[i].mo=L;TAPE[i].snaps=[]}}if(full)summary()});
+const finish=()=>{
+  const r=Sim.score(w),m=metrics(),isRedo=redo,full=!redo&&S.length===9;mo=[];cur=-1;
+  if(!isRedo){const seen={},bad={};rec.forEach((f,i)=>{if(i%12===0&&!f.has)(seen[i]=Math.max(0,Math.min(14,Math.floor(f.p[0][0])))+15*Math.max(0,Math.min(10,Math.floor(f.p[0][1]))))});w.ev.forEach(e=>{if(!e.good)bad[e.c]=1});
+    S.push(Object.assign({},r,m,{heat:Object.keys(seen).map(k=>seen[k]),cat:w.ev.filter(e=>e.c==='catch').map(e=>[+e.x.toFixed(1),+e.y.toFixed(1)]),iss:Object.keys(bad)},w.shot&&w.shot.by.user?{sh:w.shot.made?1:0}:{}));save();
+    cur=S.length-1;TAPE[cur]={w,rec,snaps,mo:null,r,m};
+    if(full){HI.push(Math.round(mean('total')));HI=HI.slice(-20);try{localStorage.setItem('paowei-hist',JSON.stringify(HI))}catch(e){}}}
+  render(r,m,isRedo,full);study(cur,isRedo,full)};
+// 点格子，回看那一回合
+const recall=i=>{const ga=mode==='game',q=(ga?GT:TAPE)[i];if(!q||(st!=='rep'&&st!=='sum'))return;gen++;w=q.w;rec=q.rec;snaps=q.snaps;mo=q.mo||[];redo=null;cur=i;const full=!ga&&S.length>=10;render(q.r,q.m||(q.m=metrics()),null,full);
+  if(q.mo){moments();chart();if(full)summary()}else study(i,null,full)};
+$('strip').onclick=e=>{const b=e.target.closest('button');if(b)recall(+b.dataset.r)};
+const save=()=>{try{localStorage.setItem('paowei-sim',JSON.stringify(S))}catch(e){}};
+const summary=()=>{const r=report(),mx=r.iv.length?r.iv[0][1]:1,d=r.lastA-r.first;
+  $('sum').innerHTML='<div style="background:#fff;color:#1d1512;border-radius:8px;padding:16px;margin:14px 0"><h2>本节报告</h2><p>十回合平均 <b>'+r.t+'</b> 分。前 5 回合 '+r.first+'，后 5 回合 '+r.lastA+(d>4?'，越打越好。':d<-4?'，后半节掉下来了。':'，比较稳定。')+'</p>'+(shots()?'<p>投篮 '+shots()+'。</p>':'')+(HI.length>1?'<p>前几节平均：'+HI.slice(-6,-1).join('、')+'。这一节 '+r.t+'。</p>':'')+(r.iv.length?'<h3 style="margin-top:12px">最常出现的问题</h3><div class="bars" style="margin:6px 0">'+r.iv.slice(0,4).map(q=>'<span>'+ISS[q[0]]+'</span><i style="--w:'+q[1]/mx*100+'%" class="k"></i><span>'+q[1]+' 次</span>').join('')+'</div><h3 style="margin-top:12px">去球场先练这一条</h3><p>'+DRILL[r.top[0]]+'</p>':'<p>这一节没有反复出现的问题。可以关掉提示，或者换成实战速度。</p>')+'<div class="ctl"><button id="copy" style="border:0;background:#a83a24;color:#fff;border-radius:6px;padding:0 16px">复制报告</button></div><textarea id="copybox" hidden readonly aria-label="报告文字"></textarea></div>';
+  $('copy').onclick=()=>{const t=plain(),no=()=>{const b=$('copybox');b.hidden=false;b.value=t;b.focus();b.select();$('copy').textContent='请长按文字复制'};if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(t).then(()=>{$('copy').textContent='已复制，可以发给 Claude'},no);else no()}};
+// ---------- 野球局 ----------
+const gsnap=()=>{const T=G.T,q=G.w,u=T[0][0],live=G.ph==='live',of=G.side===0,x=q&&q.shot&&(G.ph==='reb'||G.ph==='made'),nd=Math.min.apply(null,T[1].map(p=>Sim.dist(p,u)));
+  let hint=null;if(live)hint=of?q.hint:u.want||null;else if(G.ph==='reb'){const s=q.shot;hint={x:Math.max(.8,Math.min(14.2,H.x+s.dx*(.24+s.L))),y:H.y+s.dy*(.24+s.L)}}
+  return{g:1,t:q?q.t+(live?0:G.t):0,p:T[0].concat(T[1]).map(p=>[p.x,p.y]),b:[G.ball.x,G.ball.y,G.ball.z||0],wt:live&&of?q.def.map(d=>d.watch==='ball'||d.help):null,gz:!!(live&&of&&u.guard.watch==='ball'),hint,call:!!(live&&of&&q.callT>0),st:G.stam,has:!!(live&&q.ball.h===u),nd,sm:q?q.m.sm:0,op:!!(live&&of&&q.isOpen),sp:Math.hypot(u.vx,u.vy)>3.6,fx:x?{m:q.shot.made,e:q.shot.t-Sim.FLY,r:q.shot.rat,x:q.shot.dx,y:q.shot.dy}:null}};
+let WL=[0,0];try{const v=JSON.parse(localStorage.getItem('paowei-game')||'[0,0]');if(Array.isArray(v)&&v.length===2&&v.every(q=>typeof q==='number'))WL=v}catch(e){}
+const gstrip=()=>{const can=st==='sum'||st==='rep';$('strip').className='many';$('strip').innerHTML=GT.map((q,i)=>'<'+(can?'button data-r="'+i+'"':'span')+' class="'+(can&&i===cur?'cur ':'')+(q.w.shot&&q.w.shot.made?'mk':'')+'" style="--h:'+q.r.total+'%" aria-label="第 '+(i+1)+' 次进攻，'+q.r.total+' 分"><em>'+q.r.total+'</em></'+(can?'button':'span')+'>').join('');
+  $('sesn').textContent=GT.length?'我们进攻了 '+GT.length+' 次':'野球局';$('sesl').textContent=WL[0]+WL[1]?'战绩 '+WL[0]+' 胜 '+WL[1]+' 负':'';
+  $('sesp').textContent=can&&GT.length?'每格是一次进攻里你的跑位分，橙色底边是进球。点一下看那次的录像。':'打完一局，每次进攻都能点开看录像。'};
+const gbegin=()=>{gen++;redo=null;GT=[];GS=null;G=Sim.gameNew({type:$('type').value,help:+$('help').value,lv:+$('lvl').value,keep:+$('keep').value});w=null;rec=[];snaps=[];n=0;acc=0;paused=false;heat=false;sel=-1;mo=[];cur=-1;clear();st='run';G.rec=false;
+  document.body.classList.remove('rep');document.body.classList.add('play');$('cover').hidden=true;$('film').hidden=true;$('rep').hidden=true;$('data').hidden=true;$('how').hidden=false;strip();if(document.activeElement&&document.activeElement.blur)document.activeElement.blur();size();
+  const r=$('hint').getBoundingClientRect(),q=cv.getBoundingClientRect();if(r.top<0||q.bottom>window.innerHeight)$('hint').scrollIntoView()};
+const dsay=()=>{const q=G.w,u=G.T[0][0],h=q.ball.h,man=u.man,gap=Sim.dist(u,man);
+  if(q.shot)return'他们投了，准备抢篮板';if(!q.cleared)return'他们在往外带球，先找到你盯的红圈';if(u.slow>.1&&!(u.jump>0))return'被挡住了，快绕过去';
+  if(h===man)return gap>1.8?'他拿球了，贴上去，挡在他和篮筐之间':'站住位置。他一出手就封盖';
+  if(q.act.k==='drive'&&h)return h.id+' 号突破了。往篮下收一步，球一传出去马上扑回来';if(q.pick&&q.pick.g===u)return'有人来挡你了，提前绕过去';
+  return gap>3.2?'离你盯的人太远了，回到黄圈':'站在黄圈里，既看人也看球'};
+const gtick=d=>{acc+=d;read();
+  while(acc>Sim.DT){acc-=Sim.DT;Sim.gameStep(G,inp);inp.d=inp.s=inp.w=false;
+    if(G.fresh){G.fresh=0;G.rec=G.side===0;if(G.rec){rec=[];snaps=[];n=0}}
+    if(G.ph==='set'||G.ph==='end')G.rec=false;
+    if(G.rec){if(G.ph==='live'&&n%30===0)snaps.push(Sim.clone(G.w));if(n++%2===0)rec.push(gsnap())}
+    while(G.done.length){const q=G.done.shift();if(q.side===0&&rec.length>20){GT.push({w:q.w,rec,snaps,mo:null,r:Sim.score(q.w),m:null});strip()}}
+    if(G.ph==='end'){gend();return}}
+  const q=G.w,live=G.ph==='live',of=G.side===0,u=G.T[0][0],has=live&&q.ball.h===u,tips=$('tips').value==='1';
+  $('clk').textContent=G.sc[0]+' : '+G.sc[1];$('ht').textContent=live?(of?'进攻：':'防守：')+(of&&q.shot?'球出手了，准备抢篮板':tips?(of?q.say:dsay()):of?'':'盯住红圈'):G.msg;
+  btns(has,!!(live&&q.ball.to===u),live&&!of);if(joy.on)knob();paint()};
+const gend=()=>{const g=G;GS={sc:g.sc.slice(),s:g.st,win:g.sc[0]>g.sc[1]};WL[GS.win?0:1]++;try{localStorage.setItem('paowei-game',JSON.stringify(WL))}catch(e){}G=null;gsum()};
+const drawShots=()=>{court();GT.forEach(q=>{const s=q.w.shot;if(!s||s.by.user)return;circ(s.sx,s.sy,.2,s.made?'#ffffffb0':null,'#ffffffb0',.06)});
+  GT.forEach(q=>{const s=q.w.shot;if(!s||!s.by.user)return;if(s.made){circ(s.sx,s.sy,.36,'#f0702d','#fff',.1)}else{poly([[s.sx-.26,s.sy-.26],[s.sx+.26,s.sy+.26]],Y,.15);poly([[s.sx+.26,s.sy-.26],[s.sx-.26,s.sy+.26]],Y,.15)}})};
+const gsum=()=>{gen++;st='sum';cur=-1;const g=GS,s=g.s,c={};GT.forEach(q=>{const b={};q.w.ev.forEach(e=>{if(!e.good)b[e.c]=1});for(const k in b)c[k]=(c[k]||0)+1});const iv=Object.keys(c).sort((a,b)=>c[b]-c[a]).slice(0,4),avg=GT.length?Math.round(GT.reduce((a,q)=>a+q.r.total,0)/GT.length):0;
+  document.body.classList.remove('play');document.body.classList.remove('rep');$('film').hidden=true;$('how').hidden=true;$('data').hidden=true;$('rep').hidden=false;
+  $('clk').textContent=g.sc[0]+' : '+g.sc[1];$('ht').textContent='你的投篮点：橙圆投进，黄叉没进。小白圈是队友的。';
+  const B=(v,t)=>'<div><b>'+v+'</b>'+t+'</div>';
+  $('rep').innerHTML='<h2 class="res '+(g.win?'in':'out')+'">'+g.sc[0]+' 比 '+g.sc[1]+(g.win?'，赢了':'，输了')+'</h2><p class="sc"><b>'+avg+'</b><span>平均跑位分</span><button class="go" id="again">再来一局</button></p><div class="num">'+B(s.fa?s.fg+' / '+s.fa:'0','投篮 进/投')+B(s.ast,'助攻')+B(s.reb,'篮板')+B(s.stl,'抢断')+B(s.to,'失误')+B(s.ot.toFixed(0)+' 秒','处在空位的时间')+'</div>'+
+    (iv.length?'<h3 style="margin-top:18px">进攻时最常出现的问题</h3><div class="bars" style="margin:8px 0 0">'+iv.map(k=>'<span>'+ISS[k]+'</span><i style="--w:'+c[k]/c[iv[0]]*100+'%"></i><span>'+c[k]+' 次</span>').join('')+'</div><p style="margin-top:10px">先改这一条：'+DRILL[iv[0]]+'</p>':'')+'<p style="margin-top:10px">对手 '+s.ofa+' 投 '+s.ofg+' 中。</p>';
+  $('again').onclick=()=>begin();strip();size();const r=cv.getBoundingClientRect();if(r.top<0||r.top>window.innerHeight*.6)$('hint').scrollIntoView()};
+const setMode=v=>{gen++;mode=v;G=null;redo=null;paused=false;st='idle';cur=-1;rec=[];mo=[];heat=false;clear();w=Sim.create('normal');document.body.classList.remove('rep');document.body.classList.remove('play');const g=v==='game';
+  $('mdrill').setAttribute('aria-pressed',!g);$('mgame').setAttribute('aria-pressed',g);[].forEach.call(document.querySelectorAll('.g4'),e=>{e.hidden=!g});$('rule').hidden=!g;
+  $('film').hidden=true;$('rep').hidden=true;$('data').hidden=true;$('how').hidden=false;$('cover').hidden=false;$('start').textContent=g?'开打':'开始';$('strip').className='';
+  $('ct').textContent=g?'半场 4 对 4，先进 5 球赢。黄色是你，白色是队友，黑色 1 到 4 号是对手，红圈那个归你盯。':'黄色是你，白色 A、B、C 是队友，黑色是防守。';$('clk').textContent=g?'0 : 0':'18';$('ht').textContent=g?'进球的队继续在三分线外发球':'你是黄色的“你”。跑出空位，队友就会传球给你。';strip();size()};
+// 安卓、平板、电脑能直接全屏；iPhone 要用“添加到主屏幕”
+if(document.fullscreenEnabled&&document.documentElement.requestFullscreen){$('full').hidden=false;$('full').onclick=()=>{const p=document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen();if(p&&p.catch)p.catch(()=>{$('full').hidden=true})};document.addEventListener('fullscreenchange',()=>{$('full').textContent=document.fullscreenElement?'退出全屏':'全屏';size()})}
+$('mdrill').onclick=()=>setMode('drill');$('mgame').onclick=()=>setMode('game');
+// ---------- 操作 ----------
+const pause=v=>{if(st!=='run')return;paused=v;$('cover').hidden=!v;$('ct').textContent='暂停中。看看：盯你的人在看哪？哪里是空的？';$('start').textContent='继续'};
+$('start').onclick=()=>{if(paused){pause(false);$('start').blur()}else begin()};
+$('pz').onclick=()=>pause(true);
+const C2={ArrowUp:'u',ArrowDown:'d',ArrowLeft:'l',ArrowRight:'r',KeyA:'s',ShiftLeft:'s',ShiftRight:'s'};
+addEventListener('keydown',e=>{const tg=e.target,mt=q=>tg.matches&&tg.matches(q);
+  if(mt('select,input,textarea')||e.metaKey||e.ctrlKey)return;const playing=st==='run'||st==='count';
+  if(!playing){if(e.code==='Enter'&&!mt('button')){e.preventDefault();mode==='game'&&st==='rep'?gsum():begin()}return}
+  if(e.code==='Space'||e.code==='KeyP'){e.preventDefault();if(!e.repeat)pause(!paused);return}if(paused)return;
+  if(C2[e.code]){key[C2[e.code]]=true;e.preventDefault()}
+  if(e.code==='KeyS'&&!e.repeat)inp.s=true;if(e.code==='KeyD'&&!e.repeat)inp.d=true;if(e.code==='KeyW'&&!e.repeat)inp.w=true});
+addEventListener('keyup',e=>{if(C2[e.code])key[C2[e.code]]=false});
+addEventListener('blur',()=>{for(const k in key)key[k]=false});
+document.addEventListener('visibilitychange',()=>{if(document.hidden)pause(true)});
+let kk='';const knob=()=>{$('knob').style.transform='translate('+joy.x*50+'px,'+joy.y*50+'px)';const l=Math.hypot(joy.x,joy.y);joy.fast=joy.on&&l>(joy.fast?.72:.88);const gas=joy.fast&&st==='run'&&(G?G.stam<.06||(G.w&&(G.side?G.w.dgas:G.w.gas)):w&&w.gas),c=gas?'gas':joy.fast?'fast':'',t=gas?'没力':joy.fast?'冲刺':joy.on&&l>.18?'慢跑':'跑';if(c+t!==kk){kk=c+t;$('stick').className=c;$('knob').textContent=t;if(c==='fast'&&navigator.vibrate)try{navigator.vibrate(12)}catch(_){}}};
+// 拇指按在哪，摇杆就挪到哪
+let jx=0,jy=0;const jd=(x0,y0)=>{const r=$('zone').getBoundingClientRect(),px=Math.max(75,Math.min(r.width-75,x0-r.left)),py=Math.max(75,Math.min(r.height-75,y0-r.top));$('stick').style.left=px+'px';$('stick').style.top=py+'px';jx=x0;jy=y0;joy.on=true;joy.fast=false;jm(x0,y0)};
+const jm=(x0,y0)=>{let x=(x0-jx)/56,y=(y0-jy)/56;const l=Math.hypot(x,y);if(l>1){x/=l;y/=l}joy.x=x;joy.y=y;knob()};
+const cap=(el,e)=>{try{el.setPointerCapture(e.pointerId)}catch(_){}};
+const joff=()=>{joy.on=joy.fast=false;joy.x=joy.y=0;knob()},mm=(x,y)=>{const r=cv.getBoundingClientRect();ms.x=(x-r.left)/r.width*15.6-.3;ms.y=(y-r.top)/r.width*15.6-.3};
+if(window.PointerEvent){
+  $('zone').onpointerdown=e=>{e.preventDefault();cap($('zone'),e);jd(e.clientX,e.clientY)};$('zone').onpointermove=e=>{if(joy.on)jm(e.clientX,e.clientY)};$('zone').onpointerup=$('zone').onpointercancel=joff;
+  $('bS').onpointerdown=e=>{e.preventDefault();inp.s=true};$('bD').onpointerdown=e=>{e.preventDefault();inp.d=true};$('bW').onpointerdown=e=>{e.preventDefault();inp.w=true};
+  cv.onpointerdown=e=>{if(st!=='run')return;cap(cv,e);ms.on=true;mm(e.clientX,e.clientY)};cv.onpointermove=e=>{if(ms.on)mm(e.clientX,e.clientY)};cv.onpointerup=cv.onpointercancel=()=>{ms.on=false};
+}else{ // 很旧的手机没有指针事件，用触摸事件
+  const on=(el,k,f)=>el.addEventListener(k,e=>{e.preventDefault();f(e.targetTouches[0])},{passive:false});
+  on($('zone'),'touchstart',t=>jd(t.clientX,t.clientY));on($('zone'),'touchmove',t=>jm(t.clientX,t.clientY));on($('zone'),'touchend',joff);on($('zone'),'touchcancel',joff);
+  on($('bS'),'touchstart',()=>{inp.s=true});on($('bD'),'touchstart',()=>{inp.d=true});on($('bW'),'touchstart',()=>{inp.w=true});
+}
+const read=()=>{let x=(key.r?1:0)-(key.l?1:0),y=(key.d?1:0)-(key.u?1:0),s=!!key.s;
+  if(!x&&!y&&joy.on){const l=Math.hypot(joy.x,joy.y);if(l>.18){x=joy.x/l;y=joy.y/l;s=!!joy.fast}}
+  if(!x&&!y&&ms.on){const U=G?G.T[0][0]:w.me,dx=ms.x-U.x,dy=ms.y-U.y,l=Math.hypot(dx,dy);if(l>.25){x=dx/l;y=dy/l;s=s||l>3}}
+  const l=Math.hypot(x,y)||1;inp.x=x/l;inp.y=y/l;inp.sprint=s};
+// 按钮位置不变，只换字和亮度，免得按错
+let bk='';const btns=(has,come,def)=>{const k=has+'|'+come+'|'+def;if(k===bk)return;bk=k;$('bS').textContent=def?'抢断':has?'传球':'要球';$('bS').className=has||come||def?'line':'go';$('bD').textContent=def?'封盖':'投篮';$('bD').className=has||come||def?'go':'line';$('bD').style.opacity=has||come||def?1:.45;$('bW').textContent=has?'挡拆':'掩护';$('bW').style.visibility=def?'hidden':'visible'};
+const tick=t=>{requestAnimationFrame(tick);const d=Math.min(.05,(t-last)/1000||0);last=t;const sp=+$('speed').value;
+  if(st==='count'){cd-=d;if(cd<=0)st='run';paint()}
+  else if(st==='run'&&G){if(!paused)gtick(d*(G.ph==='live'?sp:Math.max(sp,.9)))}
+  else if(st==='run'&&!paused){acc+=d*(w.over?Math.max(sp,.9):sp);read();
+    while(acc>Sim.DT){acc-=Sim.DT;if(n%15===0&&!w.over)snaps.push(Sim.clone(w));Sim.step(w,inp);inp.d=inp.s=inp.w=false;if(++n%2===1)rec.push(snap());if(w.over&&w.over.t>(w.shot?1.45:.8)){finish();return}}
+    $('clk').textContent=Math.max(0,Math.ceil(w.cl-w.t));const has=w.ball.h===w.me;$('ht').textContent=w.over&&w.shot?TITLE(w.over):w.shot?'球出手了':$('tips').value==='1'?w.say:has?'你有球':'';btns(has,w.ball.to===w.me);if(joy.on)knob();paint()}
+  else if(st==='rep'&&rOn){ri+=d*30*sp*(rSlow?.4:1);if(ri>=rec.length-1){ri=rec.length-1;rOn=false;ctl()}mark();paint()}};
+setMode(mode);
+if(window.ResizeObserver){const ro=new ResizeObserver(()=>{if(cv.parentNode.clientWidth!==W)size()});ro.observe(cv.parentNode)}
+addEventListener('resize',size);size();requestAnimationFrame(tick);
+if(document.fonts&&document.fonts.ready)document.fonts.ready.then(paint);
+$('start').hidden=false;
+}
+</script>
+<script>if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(function(){})</script>
+</body>
+</html>
