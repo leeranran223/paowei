@@ -44,6 +44,7 @@ body.rep .stage{max-width:calc((100vh - 330px)*1.42)}
 .court{position:relative;background:#1d5bb8;border-radius:0 0 8px 8px;overflow:hidden}
 #cv{display:block;width:100%;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
 #cover{position:absolute;top:0;left:0;right:0;bottom:0;display:flex;flex-direction:column;justify-content:center;align-items:center;background:#0b2a5ccc;text-align:center;padding:16px}
+#pop{position:absolute;left:0;right:0;top:62%;text-align:center;font-weight:900;font-size:clamp(34px,9vw,64px);font-size:min(max(34px,9vw),64px);line-height:1.1;color:var(--me);text-shadow:0 3px 0 #1d1512,0 0 14px #0b2a5c;pointer-events:none;opacity:0}#pop.cold{color:#fff}#pop.go1{animation:pop 1.15s ease-out}@keyframes pop{0%{opacity:0;transform:scale(.5)}14%{opacity:1;transform:scale(1.12)}26%{transform:scale(1)}70%{opacity:1}100%{opacity:0;transform:translateY(-18px)}}@media(prefers-reduced-motion:reduce){@keyframes pop{0%,80%{opacity:1}100%{opacity:0}}}
 #pm{display:flex;gap:10px}#pset .set{justify-content:center;margin-top:16px}#pnote{font-size:14px;margin-top:12px}body.play #pz{display:block}body.paused #cover{background:#0b2a5cf2;overflow:auto}
 #cover p{max-width:26em}#cover button{margin-top:14px}
 .go{background:var(--me);color:#1d1512;border:0;border-radius:6px;font-weight:700;padding:0 26px;font-size:18px}
@@ -98,13 +99,14 @@ body.rep .stage{max-width:calc((100vh - 330px)*1.42)}
 <label>速度 <select id="speed"><option value=".55">慢</option><option value=".75" selected>中</option><option value="1">实战</option></select></label>
 <label>提示 <select id="tips"><option value="1">开</option><option value="0">关</option></select></label>
 <label>队友掩护 <select id="help"><option value="2">多</option><option value="1">正常</option><option value="0">少</option></select></label>
+<label>声音 <select id="snd"><option value="1">开</option><option value="0.4">小</option><option value="0">关</option></select></label>
 <label class="g4" hidden>对手 <select id="lvl"><option value="0">弱</option><option value="1" selected>中</option><option value="2">强</option></select></label>
 <label class="g4" hidden>进球后 <select id="keep"><option value="1">进球方发球</option><option value="0">对方发球</option></select></label>
 </div></header>
 <div class="board">
 <div class="stage">
 <div id="hint" role="status"><span id="clk">18</span><span id="ht">你是黄色的“你”。跑出空位，队友就会传球给你。</span><button class="line" id="pz">暂停</button></div>
-<div class="court"><canvas id="cv" aria-label="半场俯视图"></canvas><div id="cover"><p id="ct">正在载入。如果一直停在这里，说明当前窗口只显示页面、不运行程序。iPhone 直接点开文件、微信里预览文件都是这样，请改用在线链接，在 Safari 里打开。</p><button class="go" id="start" hidden>开始</button><div id="pm" hidden><button class="line" id="redoB">重新开始</button><button class="line" id="homeB">回主菜单</button></div><div id="pset"></div><p id="pnote" hidden></p></div></div>
+<div class="court"><canvas id="cv" aria-label="半场俯视图"></canvas><div id="pop" aria-hidden="true"></div><div id="cover"><p id="ct">正在载入。如果一直停在这里，说明当前窗口只显示页面、不运行程序。iPhone 直接点开文件、微信里预览文件都是这样，请改用在线链接，在 Safari 里打开。</p><button class="go" id="start" hidden>开始</button><div id="pm" hidden><button class="line" id="redoB">重新开始</button><button class="line" id="homeB">回主菜单</button></div><div id="pset"></div><p id="pnote" hidden></p></div></div>
 <script>
 window.onerror=function(m,s,l){if(String(m).indexOf('ResizeObserver')>=0)return;var c=document.getElementById('cover');c.hidden=false;document.getElementById('start').hidden=true;document.getElementById('ct').textContent='程序出错了：'+m+'（第 '+l+' 行）。请截图发给 Claude。'};
 </script>
@@ -692,6 +694,42 @@ return{flight,WIN,LV,build,brain,gameNew,gameStep,chance,create,step,score,DT,H,
 })();
 </script>
 <script>
+// 音效全部用程序合成，不用下载音频文件。手机喇叭放不出很低的声音，所以拍球声也留了中频
+window.Snd=(function(){
+let ac=null,out=null,nb=null,vol=1;try{const v=localStorage.getItem('paowei-snd');if(v!==null&&isFinite(+v))vol=+v}catch(e){}
+const R=(a,b)=>a+Math.random()*(b-a);
+const wire=c=>{ac=c;out=c.createGain();out.gain.value=vol*.9;const k=c.createDynamicsCompressor();k.threshold.value=-14;k.ratio.value=6;k.attack.value=.002;k.release.value=.12;out.connect(k);k.connect(c.destination);
+  nb=c.createBuffer(1,c.sampleRate*2,c.sampleRate);const d=nb.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1};
+// 浏览器要求先有一次点按才能出声；接完电话、切回来也要再唤醒一次
+const wake=()=>{if(!vol)return;try{if(!ac){const C=window.AudioContext||window.webkitAudioContext;if(!C)return;if(navigator.audioSession)try{navigator.audioSession.type='ambient'}catch(e){}wire(new C())}if(ac.state!=='running'){const p=ac.resume();if(p&&p.catch)p.catch(()=>{})}}catch(e){}};
+['pointerdown','pointerup','touchend','click','keydown'].forEach(k=>window.addEventListener(k,wake,true));
+let pan=0;
+const env=(v0,a,d,t)=>{const v=v0*1.7,g=ac.createGain();g.gain.setValueAtTime(.0001,t);g.gain.linearRampToValueAtTime(v,t+a);g.gain.exponentialRampToValueAtTime(v*.03,t+a+d);g.gain.linearRampToValueAtTime(0,t+a+d+.02);if(ac.createStereoPanner){const p=ac.createStereoPanner();p.pan.value=pan;g.connect(p);p.connect(out)}else g.connect(out);return g};
+const tone=(ty,f,f2,a,d,v,dl)=>{const t=ac.currentTime+(dl||0),o=ac.createOscillator();o.type=ty;o.frequency.setValueAtTime(f,t);if(f2!==f)o.frequency.exponentialRampToValueAtTime(f2,t+a+d);o.connect(env(v,a,d,t));o.start(t);o.stop(t+a+d+.03);return o};
+const hiss=(ty,f,f2,q,a,d,v,dl)=>{const t=ac.currentTime+(dl||0),s=ac.createBufferSource(),b=ac.createBiquadFilter();s.buffer=nb;s.loop=true;b.type=ty;b.Q.value=q;b.frequency.setValueAtTime(f,t);b.frequency.exponentialRampToValueAtTime(f2,t+a+d);s.connect(b);b.connect(env(v,a,d,t));s.start(t,Math.random());s.stop(t+a+d+.03)};
+const P={
+  drib:k=>{const j=R(.93,1.07),v=k||1;tone('sine',250*j,105,.002,.12,.75*v);tone('triangle',430*j,190,.001,.06,.34*v);hiss('bandpass',900,500,.8,.001,.045,.4*v)},
+  thud:()=>{tone('sine',300,130,.002,.09,.6);hiss('bandpass',1300,700,.9,.001,.06,.75)},
+  pass:()=>{hiss('bandpass',700,1700,1.1,.05,.14,.42)},
+  shot:()=>{hiss('bandpass',900,2300,1,.06,.18,.36);tone('sine',240,420,.02,.09,.08)},
+  swish:()=>{hiss('bandpass',4600,2100,.8,.025,.3,.62);hiss('highpass',5200,3600,.5,.05,.2,.2,.05);tone('sine',300,150,.01,.1,.12,.08)},
+  rim:k=>{const v=k||1,j=R(.95,1.05);[[415,.5,.24],[873,.4,.2],[1390,.28,.13],[2230,.16,.09]].forEach(m=>tone('triangle',m[0]*j,m[0]*j*.99,.001,m[1],m[2]*v));hiss('bandpass',1700,1100,.8,.001,.04,.34*v)},
+  steal:()=>{hiss('bandpass',2100,1100,.7,.001,.09,1.1);tone('sine',340,150,.002,.1,.6)},
+  clap:()=>{[0,.17].forEach(t=>{hiss('bandpass',1500,1250,1.3,.001,.055,.5,t);hiss('bandpass',2600,2100,1.5,.001,.03,.22,t+.008)})},
+  squeak:()=>{const f=R(1750,2300);tone('triangle',f,f*R(1.15,1.4),.008,.07,.09);if(Math.random()<.4)tone('triangle',f*1.1,f*1.35,.006,.05,.06,.09)},
+  whistle:k=>{const d=k||.34,t=ac.currentTime;[2650,2790].forEach(f=>{const o=ac.createOscillator(),l=ac.createOscillator(),lg=ac.createGain(),g=ac.createGain();o.type='sine';o.frequency.value=f;l.frequency.value=34;lg.gain.value=90;l.connect(lg);lg.connect(o.frequency);g.gain.setValueAtTime(.0001,t);g.gain.linearRampToValueAtTime(.12,t+.015);g.gain.setValueAtTime(.12,t+d);g.gain.linearRampToValueAtTime(.0001,t+d+.05);o.connect(g);g.connect(out);[o,l].forEach(q=>{q.start(t);q.stop(t+d+.08)})});hiss('bandpass',2700,2700,3,.01,d,.06)},
+  buzz:()=>{const t=ac.currentTime,g=ac.createGain(),f=ac.createBiquadFilter();f.type='lowpass';f.frequency.value=1500;g.gain.setValueAtTime(.0001,t);g.gain.linearRampToValueAtTime(.11,t+.02);g.gain.setValueAtTime(.11,t+.6);g.gain.linearRampToValueAtTime(.0001,t+.7);f.connect(g);g.connect(out);[233,311,468].forEach(q=>{const o=ac.createOscillator();o.type='sawtooth';o.frequency.value=q;o.connect(f);o.start(t);o.stop(t+.75)})},
+  tick:()=>{tone('sine',980,980,.003,.08,.4)},
+  cheer:k=>{const v=k||1,d=.8+.7*v;hiss('bandpass',800,1250,.7,.12,d,.34*v);hiss('bandpass',2100,1600,.9,.16,d*.8,.13*v);for(let i=0;i<Math.round(6*v);i++){const f=R(330,620);tone('triangle',f,f*R(1.25,1.6),.09,R(.25,.6),.035,R(0,.4))}for(let i=0;i<Math.round(12*v);i++)hiss('bandpass',R(1200,2200),1200,1.2,.001,.04,.16,R(.1,.9*d))},
+  aww:()=>{for(let i=0;i<5;i++){const f=R(300,430);tone('triangle',f,f*.72,.1,R(.35,.55),.035,R(0,.12))}hiss('bandpass',620,420,.9,.1,.5,.12)},
+  good:()=>{tone('triangle',660,660,.004,.14,.16);tone('triangle',990,990,.004,.26,.16,.1)},
+  bad:()=>{tone('triangle',330,300,.004,.13,.16);tone('triangle',247,220,.004,.2,.16,.12)}};
+const on=()=>!!(vol&&ac&&ac.state==='running');
+return{play:(k,a,x)=>{if(!on())return;pan=x===undefined?0:Math.max(-.6,Math.min(.6,(x-7.5)/11));try{P[k](a)}catch(e){}if(window.SLOG)window.SLOG.push(k)},wake,on,names:Object.keys(P),
+  get:()=>vol,set:v=>{vol=v;try{localStorage.setItem('paowei-snd',String(v))}catch(e){}if(v)wake();if(out)out.gain.value=v*.9;if(v)setTimeout(()=>window.Snd.play('drib'),60)},_wire:wire,_p:P};
+})();
+</script>
+<script>
 {
 const $=i=>document.getElementById(i),cv=$('cv'),cx=cv.getContext('2d'),ink='#14100e',Y='#ffd93b',H=Sim.H,OPEN=1.5;
 const TN={normal:'正常盯你',deny:'贴身抢传球路线',sag:'放你两步',watcher:'爱看球'};
@@ -706,7 +744,7 @@ const D=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]),end=a=>a[a.length-1];
 const zone=p=>{const x=p[0],y=p[1],dx=x-7.5,r=Math.hypot(dx,y-H.y),s=dx<0?'左':'右';
   if(r<2.4)return'篮下';if(r>6.75)return Math.abs(dx)<2.6?'弧顶':y<3.6?s+'侧底角三分线外':s+'侧三分线外';
   if(y>=4.6&&Math.abs(dx)<1.3)return'罚球线';if(y>=4.4&&Math.abs(dx)<3.7)return s+'肘区';if(y<3.7&&Math.abs(dx)>2.4)return s+'短底角';return Math.abs(dx)<2.45?'禁区里':s+'侧 45 度'};
-const snap=()=>{const me=w.me,v=Math.hypot(me.vx,me.vy);return{t:w.t,p:w.off.concat(w.def).map(p=>[p.x,p.y]),b:[w.ball.x,w.ball.y,w.ball.z||0],wt:w.def.map(d=>d.watch==='ball'||d.help),gz:me.guard.watch==='ball',hint:w.hint,call:w.callT>0,st:w.stam,has:w.ball.h===me,nd:Sim.near(w,me),sm:w.m.sm,op:!!w.isOpen,sp:v>3.6,fx:w.shot&&w.over?{m:w.shot.made,e:w.shot.t-Sim.FLY,r:w.shot.rat,x:w.shot.dx,y:w.shot.dy}:null}};
+const snap=()=>{const me=w.me,v=Math.hypot(me.vx,me.vy);return{t:w.t,p:w.off.concat(w.def).map(p=>[p.x,p.y]),b:[w.ball.x,w.ball.y,w.ball.z||0],wt:w.def.map(d=>d.watch==='ball'||d.help),gz:me.guard.watch==='ball',hint:w.hint,call:w.callT>0,st:w.stam,has:w.ball.h===me,nd:Sim.near(w,me),sm:w.m.sm,op:!!w.isOpen,sp:v>3.6,fx:w.shot&&w.over?{m:w.shot.made,e:w.shot.t-Sim.FLY,r:w.shot.rat,x:w.shot.dx,y:w.shot.dy}:null,q:w.shot?'x':w.over?'o':w.ball.to?'p':'h',by:w.shot?w.shot.by===w.me?1:2:0}};
 let W=0,K=1;
 const size=()=>{if(!cv.parentNode.clientWidth)return;const d=Math.min(window.devicePixelRatio||1,2);W=cv.parentNode.clientWidth;cv.style.height=Math.round(W*11/15.6)+'px';cv.width=Math.round(W*d);cv.height=Math.round(W*11/15.6*d);K=cv.width/15.6;paint();if(st==='rep')chart()};
 const circ=(x,y,r,f,s,l)=>{cx.beginPath();cx.arc(x,y,r,0,7);if(f){cx.fillStyle=f;cx.fill()}if(s){cx.strokeStyle=s;cx.lineWidth=l||.05;cx.stroke()}};
@@ -890,7 +928,7 @@ const summary=()=>{const r=report(),mx=r.iv.length?r.iv[0][1]:1,d=r.lastA-r.firs
 // ---------- 野球局 ----------
 const gsnap=()=>{const T=G.T,q=G.w,u=T[0][0],live=G.ph==='live',of=G.side===0,x=q&&q.shot&&(G.ph==='reb'||G.ph==='made'),nd=of?Math.min.apply(null,T[1].map(p=>Sim.dist(p,u))):Sim.dist(T[1][0],u);
   let hint=null;if(live)hint=of?q.hint:u.want||null;else if(G.ph==='reb'){const s=q.shot;hint={x:Math.max(.8,Math.min(14.2,H.x+s.dx*(.24+s.L))),y:H.y+s.dy*(.24+s.L)}}
-  return{g:1,df:!of,t:q?q.t+(live?0:G.t):0,p:T[0].concat(T[1]).map(p=>[p.x,p.y]),b:[G.ball.x,G.ball.y,G.ball.z||0],wt:live&&of?q.def.map(d=>d.watch==='ball'||d.help):null,gz:!!(live&&of&&u.guard.watch==='ball'),hint,call:!!(live&&of&&q.callT>0),st:G.stam,has:!!(live&&q.ball.h===u),nd,sm:q?q.m.sm:0,op:!!(live&&of&&q.isOpen),sp:Math.hypot(u.vx,u.vy)>3.6,fx:x?{m:q.shot.made,e:q.shot.t-Sim.FLY,r:q.shot.rat,x:q.shot.dx,y:q.shot.dy}:null}};
+  return{g:1,df:!of,t:q?q.t+(live?0:G.t):0,p:T[0].concat(T[1]).map(p=>[p.x,p.y]),b:[G.ball.x,G.ball.y,G.ball.z||0],wt:live&&of?q.def.map(d=>d.watch==='ball'||d.help):null,gz:!!(live&&of&&u.guard.watch==='ball'),hint,call:!!(live&&of&&q.callT>0),st:G.stam,has:!!(live&&q.ball.h===u),nd,sm:q?q.m.sm:0,op:!!(live&&of&&q.isOpen),sp:Math.hypot(u.vx,u.vy)>3.6,fx:x?{m:q.shot.made,e:q.shot.t-Sim.FLY,r:q.shot.rat,x:q.shot.dx,y:q.shot.dy}:null,q:x||(live&&q.shot)?'x':live&&q.ball.to?'p':'h',by:q&&q.shot?of?q.shot.by.user?1:2:3:0}};
 let WL=[0,0];try{const v=JSON.parse(localStorage.getItem('paowei-game')||'[0,0]');if(Array.isArray(v)&&v.length===2&&v.every(q=>typeof q==='number'))WL=v}catch(e){}
 const gstrip=()=>{$('strip').className='many';$('strip').innerHTML='';$('sesn').textContent='野球局';$('sesl').textContent=WL[0]+WL[1]?'战绩 '+WL[0]+' 胜 '+WL[1]+' 负':'';$('sesp').textContent=st==='sum'||st==='rep'?'':'打完一局，每次进攻和防守都能看回放。'};
 // ALL：整局每次攻防的录像，按时间排
@@ -906,7 +944,7 @@ const openPlay=i=>{const q=ALL[i];seq=-1;if(q.side===0)return recall(q.gi);load(
   const tip=y?(!s.made&&s.d<1.8?'你跟住了他，没让他投得太舒服。':s.d<1.2?'你贴得够近了，他投进也没办法。下次早一点举手封盖。':'他出手时，离他最近的防守人有 '+s.d.toFixed(1)+' 米。看黄线：哪一刻你和他的距离拉大，问题就在那。'):s?'不是你盯的人投的。看看有人突破时，你有没有往篮下收一步，球传出去后有没有扑回来。':'这次防守成功了。';
   $('data').hidden=true;$('rep').innerHTML='<h2>防守：'+n+'</h2>'+(s?'<p class="shot">出手离筐 '+s.r.toFixed(1)+' 米，离最近防守人 '+s.d.toFixed(1)+' 米。</p>':'')+'<p style="margin-top:10px">'+tip+'</p><div class="ctl"><button class="go" id="again">回本局总结</button>'+(i<ALL.length-1?'<button class="line" id="nplay">下一次</button>':'')+'</div>';
   $('again').onclick=()=>gsum();if($('nplay'))$('nplay').onclick=()=>openPlay(i+1);size();ctl();chart();const c=cv.getBoundingClientRect();if(c.top<0||c.top>window.innerHeight*.6)$('hint').scrollIntoView()};
-const gbegin=()=>{gen++;redo=null;GT=[];ALL=[];seq=-1;GS=null;G=Sim.gameNew({type:$('type').value,help:+$('help').value,lv:+$('lvl').value,keep:+$('keep').value});w=null;rec=[];snaps=[];n=0;acc=0;paused=false;heat=false;sel=-1;mo=[];cur=-1;clear();st='run';G.rec=false;
+const gbegin=()=>{gen++;redo=null;GT=[];ALL=[];seq=-1;GS=null;G=Sim.gameNew({type:$('type').value,help:+$('help').value,lv:+$('lvl').value,keep:+$('keep').value});w=null;rec=[];snaps=[];n=0;acc=0;paused=false;heat=false;sel=-1;mo=[];cur=-1;clear();st='run';G.rec=false;hot2=0;Sn.wake();Sn.play('whistle',.4);
   document.body.classList.remove('rep');document.body.classList.add('play');$('cover').hidden=true;$('film').hidden=true;$('rep').hidden=true;$('data').hidden=true;$('how').hidden=false;strip();if(document.activeElement&&document.activeElement.blur)document.activeElement.blur();size();
   const r=$('hint').getBoundingClientRect(),q=cv.getBoundingClientRect();if(r.top<0||q.bottom>window.innerHeight)$('hint').scrollIntoView()};
 const dsay=()=>{const q=G.w,u=G.T[0][0],h=q.ball.h,man=u.man,gap=Sim.dist(u,man);
@@ -919,12 +957,12 @@ const gtick=d=>{acc+=d;read();
     if(G.fresh){G.fresh=0;G.rec=true;rec=[];snaps=[];n=0}
     if(G.ph==='set'||G.ph==='end')G.rec=false;
     if(G.rec){if(G.ph==='live'&&G.side===0&&n%30===0)snaps.push(Sim.clone(G.w));if(n++%2===0)rec.push(gsnap())}
-    while(G.done.length){const q=G.done.shift();if(rec.length>20){if(q.side===0)GT.push({w:q.w,rec,snaps,mo:null,r:Sim.score(q.w),m:null});ALL.push({side:q.side,w:q.w,rec,gi:GT.length-1,sc:G.sc.slice()})}}
+    while(G.done.length){const q=G.done.shift();outs(q.w.over);if(rec.length>20){if(q.side===0)GT.push({w:q.w,rec,snaps,mo:null,r:Sim.score(q.w),m:null});ALL.push({side:q.side,w:q.w,rec,gi:GT.length-1,sc:G.sc.slice()})}}
     if(G.ph==='end'){gend();return}}
   const q=G.w,live=G.ph==='live',of=G.side===0,u=G.T[0][0],has=live&&q.ball.h===u,tips=$('tips').value==='1';
   $('clk').textContent=G.sc[0]+' : '+G.sc[1];$('ht').textContent=live?(of?'进攻：':'防守：')+(of&&q.shot?'球出手了，准备抢篮板':tips?(of?q.say:dsay()):of?'':'盯住红圈'):G.msg;
   btns(has,!!(live&&q.ball.to===u),live&&!of);if(joy.on)knob();paint()};
-const gend=()=>{const g=G;GS={sc:g.sc.slice(),s:g.st,win:g.sc[0]>g.sc[1]};WL[GS.win?0:1]++;try{localStorage.setItem('paowei-game',JSON.stringify(WL))}catch(e){}G=null;gsum()};
+const gend=()=>{const g=G;GS={sc:g.sc.slice(),s:g.st,win:g.sc[0]>g.sc[1]};Sn.play('buzz');if(GS.win)setTimeout(()=>Sn.play('cheer',1.6),450);WL[GS.win?0:1]++;try{localStorage.setItem('paowei-game',JSON.stringify(WL))}catch(e){}G=null;gsum()};
 const drawShots=()=>{court();GT.forEach(q=>{const s=q.w.shot;if(!s||s.by.user)return;circ(s.sx,s.sy,.2,s.made?'#ffffffb0':null,'#ffffffb0',.06)});
   GT.forEach(q=>{const s=q.w.shot;if(!s||!s.by.user)return;if(s.made){circ(s.sx,s.sy,.36,'#f0702d','#fff',.1)}else{poly([[s.sx-.26,s.sy-.26],[s.sx+.26,s.sy+.26]],Y,.15);poly([[s.sx+.26,s.sy-.26],[s.sx-.26,s.sy+.26]],Y,.15)}})};
 const gsum=()=>{gen++;seq=-1;st='sum';cur=-1;const g=GS,s=g.s,c={};GT.forEach(q=>{const b={};q.w.ev.forEach(e=>{if(!e.good)b[e.c]=1});for(const k in b)c[k]=(c[k]||0)+1});const iv=Object.keys(c).sort((a,b)=>c[b]-c[a]).slice(0,4),avg=GT.length?Math.round(GT.reduce((a,q)=>a+q.r.total,0)/GT.length):0;
@@ -947,7 +985,7 @@ const labStage=L=>{L.k++;L.t=0;L.sent=false;L.hold=0;L.moving=false;L.pk=0;L.laz
   // 从第二步起有时间窗口：拖太久，盯你的人就追上来了
   L.win=L.k===0?9:Math.max(s.s,L.path.me?len(L.a.me,L.path.me)/3.2:0)+1.6};
 const go=(p,x,y,max,acc,dt)=>{const dx=x-p.x,dy=y-p.y,d=Math.hypot(dx,dy)||1e-6,v=Math.min(max,d*7),ax=dx/d*v-p.vx,ay=dy/d*v-p.vy,n=Math.hypot(ax,ay)||1e-6,k=Math.min(1,acc*dt/n);p.vx+=ax*k;p.vy+=ay*k};
-const labFail=(L,why)=>{L.why=why;L.end={ok:false,t:0};L.big='再来：'+why};
+const labFail=(L,why)=>{Snd.play('bad');L.why=why;L.end={ok:false,t:0};L.big='再来：'+why};
 const labNear=L=>Math.min(pd(L.a.me,L.a.xm),pd(L.a.me,L.a.xa),pd(L.a.me,L.a.xb));
 const labStep=(L,inp,dt)=>{const a=L.a,me=a.me,B=L.ball;
   if(L.wait>0){L.wait-=dt;if(L.wait<=0){L.big='';labStage(L)}return}
@@ -973,7 +1011,7 @@ const labStep=(L,inp,dt)=>{const a=L.a,me=a.me,B=L.ball;
   if(B.h){const o=a[B.h];B.x=o.x+(o.x<7.5?.35:-.35);B.y=o.y+.3;B.z=0}
   const at=!L.ring||pd(me,L.ring)<1,send=to=>{B.h=null;B.to=to;L.sent=true;L.buf=false};
   if(inp.d&&B.to==='me')L.buf=true;
-  if(s.shot){if(L.rel>0){L.rel-=dt;if(L.rel<=0){const r=pd(me,H),d=labNear(L),c=Sim.chance(true,r,d,Math.hypot(me.vx,me.vy)),g=Math.PI*(.14+.72*Math.random()),made=Math.random()<c;L.shot={sx:me.x,sy:me.y,t:0,made,dx:Math.cos(g),dy:Math.sin(g),rat:Math.random()<.55?.3:0,L:1.8+Math.random()};B.h=null;L.end={ok:true,made,t:0};L.big='';L.why=(made?'投进':'没投进')+'，接球时离防守 '+L.gap.toFixed(1)+' 米'}}
+  if(s.shot){if(L.rel>0){L.rel-=dt;if(L.rel<=0){const r=pd(me,H),d=labNear(L),c=Sim.chance(true,r,d,Math.hypot(me.vx,me.vy)),g=Math.PI*(.14+.72*Math.random()),made=Math.random()<c;L.shot={sx:me.x,sy:me.y,t:0,made,dx:Math.cos(g),dy:Math.sin(g),rat:Math.random()<.55?.3:0,L:1.8+Math.random()};B.h=null;L.end={ok:true,made,t:0};Snd.play('good');L.big='';L.why=(made?'投进':'没投进')+'，接球时离防守 '+L.gap.toFixed(1)+' 米'}}
     else if(inp.d)L.rel=.25;else if(L.t>3)labFail(L,'接到球没投');return}
   if(s.pass){const[f,to]=s.pass;
     if(!L.sent){if(f==='me'){if(inp.s)send(to);else if(L.t>6)labFail(L,'球没传出去')}
@@ -984,12 +1022,12 @@ const labStep=(L,inp,dt)=>{const a=L.a,me=a.me,B=L.ball;
   if(at&&L.t>s.s*(L.path.B||L.path.A||!L.path.me?1:.5))labStage(L);else if(L.t>(L.k===0?9:L.win+1))labFail(L,'没跑到黄圈')};
 const labRoute=()=>{const L=LB;if(!L.s||!L.path||!L.path.me||L.end||L.s.shot)return null;const c=[L.a.me].concat(L.path.me);let b=1;const total=len(L.from.me,L.path.me);while(b<c.length-1&&pd(L.a.me,c[b])+0<.9)b++;L.wp=Math.max(L.wpk===L.k?L.wp:1,b);L.wpk=L.k;return[[L.a.me.x,L.a.me.y]].concat(c.slice(L.wp).map(e=>[e.x,e.y]))};
 const labHold=()=>{const L=LB;return L.k>0&&!L.end&&L.s&&!L.s.shot&&L.ring&&BURST[L.id]&&!L.moving};
-const labSnap=()=>{const L=LB,a=L.a,x=L.shot,P=i=>[a[i].x,a[i].y],burst=L.k>0&&!L.end&&L.s&&!L.s.shot&&L.t<L.win;return{p:[P('me'),P('A'),P('B'),null,P('xm'),P('xa'),P('xb'),null],b:[L.ball.x,L.ball.y,L.ball.z||0],wt:[!!burst,false,false,false],hint:L.end||!L.ring||(L.s&&L.s.shot)?null:L.ring,call:false,st:1,has:L.ball.h==='me',fx:x&&x.t>=Sim.FLY?{m:x.made,e:x.t-Sim.FLY,r:x.rat,x:x.dx,y:x.dy}:null}};
+const labSnap=()=>{const L=LB,a=L.a,x=L.shot,P=i=>[a[i].x,a[i].y],burst=L.k>0&&!L.end&&L.s&&!L.s.shot&&L.t<L.win;return{p:[P('me'),P('A'),P('B'),null,P('xm'),P('xa'),P('xb'),null],b:[L.ball.x,L.ball.y,L.ball.z||0],wt:[!!burst,false,false,false],hint:L.end||!L.ring||(L.s&&L.s.shot)?null:L.ring,call:false,st:1,has:L.ball.h==='me',fx:x&&x.t>=Sim.FLY?{m:x.made,e:x.t-Sim.FLY,r:x.rat,x:x.dx,y:x.dy}:null,q:x?'x':L.ball.to?'p':'h',by:x?1:0}};
 const labBegin=id=>{gen++;G=null;redo=null;w=null;rec=[];mo=[];heat=false;paused=false;acc=0;clear();LB=labNew(id,0,[]);st='run';document.body.classList.remove('rep');document.body.classList.add('play');$('cover').hidden=true;['film','rep','data'].forEach(i=>{$(i).hidden=true});$('how').hidden=false;if(document.activeElement&&document.activeElement.blur)document.activeElement.blur();labSay();size();const r=$('hint').getBoundingClientRect();if(r.top<0||cv.getBoundingClientRect().bottom>window.innerHeight)$('hint').scrollIntoView()};
 const labSay=()=>{const L=LB,s=L.s;$('clk').textContent=(L.rep+1)+'/'+REPS;$('ht').textContent=L.wait>0||!s?'专练'+Teach.name(L.id)+'。看清站位，跟着黄线跑':L.end?(L.end.ok?'做到了':'这次没成')+'。'+L.why:s.pass&&s.pass[0]==='me'&&!L.sent?'按传球，把球给 A。传完马上切':s.shot?'按投篮！'+(L.gap?'离防守 '+L.gap.toFixed(1)+' 米':''):L.ball.to==='me'?'球来了，现在按投篮，接到就出手':s.t};
 const labTick=d=>{acc+=d;read();while(acc>Sim.DT){acc-=Sim.DT;labStep(LB,inp,Sim.DT);inp.d=inp.s=inp.w=false;const e=LB.end;if(e&&e.t>(LB.shot?2.1:1.7)){const L=LB,res=L.res.concat([{ok:e.ok,made:!!e.made,why:L.why}]);if(res.length>=REPS){labEnd(L.id,res);return}LB=labNew(L.id,L.rep+1,res)}}
   labSay();btns(LB.ball.h==='me',LB.ball.to==='me');if(joy.on)knob();paint()};
-const labEnd=(id,res)=>{LB=null;st='idle';w=Sim.create('normal');clear();const ok=res.filter(r=>r.ok).length,nx=Teach.next(id),B=(i,t,c)=>'<button class="'+c+'" id="'+i+'">'+t+'</button>';document.body.classList.remove('play');$('how').hidden=true;$('rep').hidden=false;$('cover').hidden=false;$('start').textContent='再练 5 次';
+const labEnd=(id,res)=>{if(res.filter(r=>r.ok).length>=4)Sn.play('cheer',1);LB=null;st='idle';w=Sim.create('normal');clear();const ok=res.filter(r=>r.ok).length,nx=Teach.next(id),B=(i,t,c)=>'<button class="'+c+'" id="'+i+'">'+t+'</button>';document.body.classList.remove('play');$('how').hidden=true;$('rep').hidden=false;$('cover').hidden=false;$('start').textContent='再练 5 次';
   $('ct').textContent=Teach.name(id)+'：5 次做到 '+ok+' 次';$('clk').textContent=ok+'/'+REPS;$('ht').textContent=ok>=4?'这个跑位你会了，换下一个':ok>=2?'再来一组，争取做到 4 次':'先回去看一遍动画，再来一组';
   $('rep').innerHTML='<h2>'+Teach.name(id)+'</h2><p class="sc"><b>'+ok+'</b><span>5 次里做到的次数，投进 '+res.filter(r=>r.made).length+' 次</span></p><ul id="mo">'+res.map((r,i)=>'<li><button><b>第 '+(i+1)+' 次 '+(r.ok?'做到了':'没成')+'</b> '+r.why+'</button></li>').join('')+'</ul><div class="ctl">'+B('lag','再练 5 次','go')+B('lnx','下一个：'+Teach.name(nx),'line')+B('lte','看教学','line')+B('len','结束专练','line')+'</div>';
   $('lag').onclick=()=>labBegin(id);$('lnx').onclick=()=>teach(nx);$('lte').onclick=()=>teach(id);$('len').onclick=()=>setMode('drill');labAgain=id;strip();size()};
@@ -1049,15 +1087,39 @@ const read=()=>{let x=(key.r?1:0)-(key.l?1:0),y=(key.d?1:0)-(key.u?1:0),s=!!key.
   const l=Math.hypot(x,y)||1;inp.x=x/l;inp.y=y/l;inp.sprint=s};
 // 按钮位置不变，只换字和亮度，免得按错
 let bk='';const btns=(has,come,def)=>{const k=has+'|'+come+'|'+def;if(k===bk)return;bk=k;$('bS').textContent=def?'抢断':has?'传球':'要球';$('bS').className=has||come||def?'line':'go';$('bD').textContent=def?'封盖':'投篮';$('bD').className=has||come||def?'go':'line';$('bD').style.opacity=has||come||def?1:.45;$('bW').textContent=has?'挡拆':'掩护';$('bW').style.visibility=def?'hidden':'visible'};
+// ---------- 音效 ----------
+// 直接比较前后两帧画面来决定放什么声音，所以打球、专练、回放都有
+const Sn=window.Snd;let hp=null,hk=null,hd=0,hq=0,hot2=0;
+const pop=(t,c)=>{const e=$('pop');e.textContent=t;e.className='';void e.offsetWidth;e.className='go1'+(c?' '+c:'')};
+const buzzM=v=>{if(navigator.vibrate)try{navigator.vibrate(v)}catch(_){}};
+const hear=(f,k,d,live)=>{if(!f)return;if(k!==hk){hk=k;hp=null;hd=.25}const p=hp,b=f.b;hp=f;hq-=d;if(!p)return;const x=b[0],go=(n,a)=>Sn.play(n,a,x);
+  if(f.q!==p.q){if(f.q==='p')go('pass');else if(f.q==='x')go('shot');else if(f.q==='h'){go('thud');hd=.35}}
+  if(f.q==='h'){hd-=d;if(hd<=0){const v=D(b,p.b)/Math.max(d,.008);hd=v>1.6?.33:.56;go('drib',v>1.6?1:.6)}}
+  if(f.call&&!p.call)go('clap');
+  if(f.sp&&!p.sp&&hq<=0){hq=.7;Sn.play('squeak',0,f.p[0][0])}
+  if(f.fx){const e0=p.fx?p.fx.e:-1,e=f.fx.e,at=v=>e0<v&&e>=v,m=f.fx.m,r=f.fx.r;
+    if(m){if(at(0)){go('swish');if(f.by===3)go('aww');else go('cheer',f.by===1?1:.55);if(live)scored(f.by)}if(at(.42))go('drib',.9);if(at(.8))go('drib',.5)}
+    else{if(at(0)){go('rim');if(live&&f.by===1)hot2=0}if(r&&at(r))go('rim',.7);if(at(r+.6))go('drib',.9);if(at(r+.95))go('drib',.5)}}};
+const scored=by=>{const pt=G&&Math.max(G.sc[0],G.sc[1])===Sim.WIN-1,us=G&&G.sc[0]===Sim.WIN-1;if(G&&(G.sc[0]>=Sim.WIN||G.sc[1]>=Sim.WIN)){if(by===1){hot2++;pop('绝杀！')}return}
+  if(by===1){hot2++;buzzM([30,40,30]);if(us||hot2>1)pop(us?'赛点！':'连进 '+hot2+' 球！')}else if(by===2){pop(us?'赛点！':G?G.w.shot.ast?'好传！':'漂亮！':w&&w.shot&&w.shot.ast?'好传！':'漂亮！')}else if(pt&&G.sc[1]===Sim.WIN-1)pop('对手赛点','cold')};
+// 被断、超时、24 秒倒数这些不在画面帧里，单独报
+const outs=o=>{if(o.k==='clock')Sn.play('buzz');else if(o.k==='steal'){Sn.play('steal');if(o.who&&o.who.user){Sn.play('cheer',.6);pop('断下来了！')}}};
+let tk=0;const ticks=c=>{if(c!==tk&&c<=3&&c>0)Sn.play('tick');tk=c};
+$('snd').value=String(Sn.get());if($('snd').selectedIndex<0)$('snd').value='1';$('snd').addEventListener('change',()=>Sn.set(+$('snd').value));
 const tick=t=>{requestAnimationFrame(tick);const d=Math.min(.05,(t-last)/1000||0);last=t;const sp=+$('speed').value;
-  if(st==='count'){cd-=d;if(cd<=0)st='run';paint()}
-  else if(st==='run'&&LB){if(!paused)labTick(d*sp)}
-  else if(st==='run'&&G){if(!paused)gtick(d*(G.ph==='live'?sp:Math.max(sp,.9)))}
+  if(st==='count'){cd-=d;if(cd<=0){st='run';Sn.play('whistle',.1)}paint()}
+  else if(st==='run'&&LB){if(!paused){labTick(d*sp);if(LB)hear(labSnap(),LB,d,true)}}
+  else if(st==='run'&&G){if(!paused){gtick(d*(G.ph==='live'?sp:Math.max(sp,.9)));if(G){hear(gsnap(),G,d,true);const q=G.w;ticks(G.ph==='live'&&!q.shot&&q.cleared?Math.ceil(q.cl-q.t):0)}}}
   else if(st==='run'&&!paused){acc+=d*(w.over?Math.max(sp,.9):sp);read();
-    while(acc>Sim.DT){acc-=Sim.DT;if(n%15===0&&!w.over)snaps.push(Sim.clone(w));Sim.step(w,inp);inp.d=inp.s=inp.w=false;if(++n%2===1)rec.push(snap());if(w.over&&w.over.t>(w.shot?1.45:.8)){finish();return}}
-    $('clk').textContent=Math.max(0,Math.ceil(w.cl-w.t));const has=w.ball.h===w.me;$('ht').textContent=w.over&&w.shot?TITLE(w.over):w.shot?'球出手了':$('tips').value==='1'?w.say:has?'你有球':'';btns(has,w.ball.to===w.me);if(joy.on)knob();paint()}
-  else if(st==='rep'&&rOn){ri+=d*30*sp*(rSlow?.4:1);if(ri>=rec.length-1){ri=rec.length-1;if(seq>=0&&seq<ALL.length-1){playSeq(seq+1);return}rOn=false;ctl()}mark();paint()}};
-setMode(mode);
+    while(acc>Sim.DT){acc-=Sim.DT;if(n%15===0&&!w.over)snaps.push(Sim.clone(w));{const o0=w.over;Sim.step(w,inp);if(w.over&&!o0)outs(w.over)}inp.d=inp.s=inp.w=false;if(++n%2===1)rec.push(snap());if(w.over&&w.over.t>(w.shot?1.45:.8)){finish();return}}
+    $('clk').textContent=Math.max(0,Math.ceil(w.cl-w.t));const has=w.ball.h===w.me;$('ht').textContent=w.over&&w.shot?TITLE(w.over):w.shot?'球出手了':$('tips').value==='1'?w.say:has?'你有球':'';btns(has,w.ball.to===w.me);if(joy.on)knob();paint();hear(snap(),w,d,true);ticks(w.over||w.shot?0:Math.ceil(w.cl-w.t))}
+  else if(st==='rep'&&rOn){ri+=d*30*sp*(rSlow?.4:1);if(ri>=rec.length-1){ri=rec.length-1;if(seq>=0&&seq<ALL.length-1){playSeq(seq+1);return}rOn=false;ctl()}hear(rec[Math.floor(ri)],rec,d,false);mark();paint()}};
+// 设置改一次就记住，下次打开还是这样
+const SET=['type','speed','tips','help','lvl','keep'];let PF={};try{const v=JSON.parse(localStorage.getItem('paowei-set')||'{}');if(v&&typeof v==='object')PF=v}catch(e){}
+const keepSet=()=>{SET.forEach(i=>{PF[i]=$(i).value});PF.mode=mode;try{localStorage.setItem('paowei-set',JSON.stringify(PF))}catch(e){}};
+SET.forEach(i=>{const e=$(i);if([].some.call(e.options,o=>o.value===PF[i]))e.value=PF[i];e.addEventListener('change',keepSet)});
+['mdrill','mgame'].forEach(i=>$(i).addEventListener('click',keepSet));
+setMode(PF.mode==='game'?'game':'drill');
 if(window.ResizeObserver){const ro=new ResizeObserver(()=>{if(cv.parentNode.clientWidth!==W)size()});ro.observe(cv.parentNode)}
 addEventListener('resize',size);size();requestAnimationFrame(tick);
 if(document.fonts&&document.fonts.ready)document.fonts.ready.then(paint);
