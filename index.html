@@ -826,7 +826,7 @@ const analyse=done=>{const my=++gen,raw=w.ev.filter(e=>!e.good).sort((a,b)=>a.t-
 const GOOD={win:'抓住他看球的时机',drive:'突破时换了位置',screen:'给队友做了掩护',passmove:'传完马上跑动',shot:'有空位出手',assist:'传出了好球'};
 const moments=()=>{
   const box=$('mo');if(!box)return;
-  box.innerHTML=mo.length?mo.map((m,i)=>'<li class="'+(i===sel?'on':'')+'"><button data-i="'+i+'" aria-expanded="'+(i===sel)+'"><b>'+m.t0.toFixed(1)+' 秒</b> '+ISS[m.e.c]+'</button>'+(i===sel?'<dl>'+(m.sit?'<dt>场上</dt><dd>'+m.sit+'</dd>':'')+'<dt>你</dt><dd>'+m.did+'</dd><dt>更好</dt><dd>'+m.fix+'</dd>'+(m.why?'<dt>道理</dt><dd>'+m.why+'</dd>':'')+'<button class="line again" data-r="'+i+'">从这里重打</button><button class="line again" data-l="'+lesson(m)+'">看教学：'+Teach.name(lesson(m))+'</button></dl>':'')+'</li>').join(''):'<li><button>这回合没找到明显更好的跑法，跑得不错。</button></li>'};
+  box.innerHTML=mo.length?mo.map((m,i)=>'<li class="'+(i===sel?'on':'')+'"><button data-i="'+i+'" aria-expanded="'+(i===sel)+'"><b>'+m.t0.toFixed(1)+' 秒</b> '+ISS[m.e.c]+'</button>'+(i===sel?'<dl>'+(m.sit?'<dt>场上</dt><dd>'+m.sit+'</dd>':'')+'<dt>你</dt><dd>'+m.did+'</dd><dt>更好</dt><dd>'+m.fix+'</dd>'+(m.why?'<dt>道理</dt><dd>'+m.why+'</dd>':'')+'<button class="line again" data-r="'+i+'">从这里重打</button><button class="line again" data-l="'+lesson(m)+'">看教学：'+Teach.name(lesson(m))+'</button></dl>':'')+'</li>').join(''):'<li><button>这回合没找到明显更好的跑法。</button></li>'};
 const seek=t=>{ri=at(t);rOn=false;heat=false;ctl();mark();paint()};
 const ctl=()=>{$('rplay').textContent=rOn?'暂停':ri>=rec.length-1?'重播':'播放';$('rslow').setAttribute('aria-pressed',rSlow);$('rheat').setAttribute('aria-pressed',heat)};
 const show=(i,scroll)=>{sel=i;moments();if(mo[i])seek(mo[i].t0);chart();if(scroll){const c=cv.getBoundingClientRect();if(c.top<0)$('hint').scrollIntoView()}};
